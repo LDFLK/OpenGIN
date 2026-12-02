@@ -42,10 +42,12 @@ curl -X POST http://localhost:8080/entities \
 }'
 ```
 
-**Read (via Ingestion API - usually for verification)**
+**Read (via Read API)**
 
 ```bash
-curl -X GET http://localhost:8080/entities/12345
+curl -X POST http://localhost:8081/v1/entities/search \
+  -H "Content-Type: application/json" \
+  -d '{"id": "12345"}'
 ```
 
 **Update**
