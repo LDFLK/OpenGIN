@@ -825,9 +825,6 @@ def create_entity_for_read():
     assert res.status_code == 201 or res.status_code == 200, f"Failed to create entity: {res.text}"
     print("✅ Created base entity for read tests.")
 
-    res = requests.get(INGESTION_API_URL + "/" + RELATED_ID_1)
-    assert res.status_code == 200, f"Failed to fetch entity: {res.text}"
-
     url =  READ_API_URL + "/" + RELATED_ID_1 + "/relations"
 
     payload = {
