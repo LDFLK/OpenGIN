@@ -308,10 +308,14 @@ class MetadataValidationTests(BasicCORETests):
     def read_entity(self):
         """Reads and validates the created entity."""
         print("\n🟢 Reading entity...")
-        response = requests.get(f"{self.base_url}/{self.entity_id}")
+        response = requests.post(
+            f"{self.base_read_url}/search",
+            json={"id": self.entity_id},
+            headers={"Content-Type": "application/json"},
+        )
 
         if response.status_code == 200:
-            data = response.json()
+            data = response.json()["body"][0]
             assert data["id"] == self.entity_id, "Read entity ID mismatch"
             print("✅ Read Entity:", json.dumps(data, indent=2))
         else:
@@ -342,12 +346,12 @@ class MetadataValidationTests(BasicCORETests):
     def validate_update(self):
         """Validates that the update has been applied correctly."""
         print("\n🟢 Validating update...")
-        response = requests.get(f"{self.base_url}/{self.entity_id}")
+        response = requests.get(f"{self.base_read_url}/{self.entity_id}/metadata")
 
         if response.status_code == 200:
             updated_data = response.json()
             decoded_value = CoreTestUtils.decode_protobuf_string_value(
-                updated_data["metadata"][0]["value"]
+                json.loads(updated_data["version"])
             )
             assert decoded_value == "5.0", "Updated entity does not reflect changes"
             print("✅ Update Validation Passed:", json.dumps(updated_data, indent=2))
@@ -369,7 +373,11 @@ class MetadataValidationTests(BasicCORETests):
     def verify_deletion(self):
         """Verifies that the entity has been deleted."""
         print("\n🟢 Verifying deletion...")
-        response = requests.get(f"{self.base_url}/{self.entity_id}")
+        response = requests.post(
+            f"{self.base_read_url}/search",
+            json={"id": self.entity_id},
+            headers={"Content-Type": "application/json"},
+        )
 
         if response.status_code == 500:
             print("❌ Server error occurred:", response.text)
@@ -423,12 +431,16 @@ class GraphEntityTests(BasicCORETests):
     def read_minister(self):
         """Read the Minister entity."""
         print("\n🟢 Reading Minister entity...")
-        res = requests.get(f"{self.base_url}/{self.MINISTER_ID}")
+        res = requests.post(
+            f"{self.base_read_url}/search",
+            json={"id": self.MINISTER_ID},
+            headers={"Content-Type": "application/json"},
+        )
         print(res.status_code, res.json())
         assert res.status_code in [200], f"Failed to read Minister: {res.text}"
 
         # Verify the response data
-        response_data = res.json()
+        response_data = res.json()["body"][0]
         assert response_data["id"] == self.MINISTER_ID, (
             f"Expected ID {self.MINISTER_ID}, got {response_data['id']}"
         )
@@ -441,11 +453,11 @@ class GraphEntityTests(BasicCORETests):
         assert response_data["created"] == self.START_DATE, (
             f"Expected created date {self.START_DATE}, got {response_data['created']}"
         )
-        # The name value is a protobuf Any that needs to be decoded
-        name_value = response_data["name"]["value"]
-        decoded_name = CoreTestUtils.decode_protobuf_string_value(name_value)
+        # The name value from the Read API is hex-encoded without protobuf prefix
+        name_obj = json.loads(response_data["name"])
+        decoded_name = bytes.fromhex(name_obj["value"]).decode("utf-8")
         assert decoded_name == "Minister of Education", (
-            f"Expected name 'Minister of Education', got {name_value}"
+            f"Expected name 'Minister of Education', got {decoded_name}"
         )
         print(f"✅ Validated {decoded_name} entity.")
 
@@ -479,11 +491,15 @@ class GraphEntityTests(BasicCORETests):
         print("\n🟢 Validating Department entities in Neo4j...")
 
         for dept in self.DEPARTMENTS:
-            res = requests.get(f"{self.base_url}/{dept['id']}")
+            res = requests.post(
+                f"{self.base_read_url}/search",
+                json={"id": dept["id"]},
+                headers={"Content-Type": "application/json"},
+            )
             assert res.status_code == 200, f"Failed to read {dept['name']}: {res.text}"
 
             # Verify the response data
-            response_data = res.json()
+            response_data = res.json()["body"][0]
             assert response_data["id"] == dept["id"], (
                 f"Expected ID {dept['id']}, got {response_data['id']}"
             )
@@ -497,9 +513,8 @@ class GraphEntityTests(BasicCORETests):
                 f"Expected created date {self.START_DATE}, got {response_data['created']}"
             )
 
-            # The name value is a protobuf Any that needs to be decoded
-            name_value = response_data["name"]["value"]
-            decoded_name = CoreTestUtils.decode_protobuf_string_value(name_value)
+            name_obj = json.loads(response_data["name"])
+            decoded_name = bytes.fromhex(name_obj["value"]).decode("utf-8")
             assert decoded_name == dept["name"], (
                 f"Expected name '{dept['name']}', got {decoded_name}"
             )
@@ -587,10 +602,13 @@ class GraphEntityTests(BasicCORETests):
 
         # Verify the updates
         print("\n🔍 Verifying relationship updates...")
-        res = requests.get(f"{self.base_url}/{self.MINISTER_ID}")
+        res = requests.post(
+            f"{self.base_read_url}/{self.MINISTER_ID}/relations",
+            json={},
+            headers={"Content-Type": "application/json"},
+        )
         if res.status_code == 200:
-            data = res.json()
-            relationships = data.get("relationships", [])
+            relationships = res.json()
             for rel in relationships:
                 if rel.get("name") == "HAS_DEPARTMENT":
                     assert rel.get("endTime") == termination_date, (
