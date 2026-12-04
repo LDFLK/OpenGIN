@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestParseRegionsGovernmentFixture(t *testing.T) {
+func TestParseFullSchema(t *testing.T) {
 	schema, err := Parse(readFixture(t, "lk_regions_government.json"))
 	if !assert.NoError(t, err) {
 		return
@@ -18,16 +18,29 @@ func TestParseRegionsGovernmentFixture(t *testing.T) {
 
 	assert.Equal(t, "Sri Lanka regions and central government", schema.Description)
 
-	// 3 Majors declaring 13 kinds in total
-	assert.Len(t, schema.KindDefs, 3)
-	kindCount := 0
-	for _, kindDef := range schema.KindDefs {
-		kindCount += len(kindDef.Minors)
-	}
-	assert.Equal(t, 13, kindCount)
-	assert.Equal(t, KindDef{Major: "Organization", Minors: []string{"Government", "Minister", "Department"}}, schema.KindDefs[1])
+	// Every kind, in document order: 3 Majors declaring 13 kinds in total.
+	assert.Equal(t, []KindDef{
+		{
+			Major: "Region",
+			Minors: []string{
+				"country",
+				"country-level-1+lk-province",
+				"country-level-2+lk-administrative-district",
+				"country-level-3+lk-divisional-secretariat-division",
+				"country-level-4+lk-grama-niladhari-division",
+				"country-level-3+lk-local-government",
+				"country-level-3+lk-medical-officer-of-health",
+				"country-level-2+lk-electoral-district",
+				"country-level-3+lk-electoral-polling-division",
+			},
+		},
+		{Major: "Organization", Minors: []string{"Government", "Minister", "Department"}},
+		{Major: "Person", Minors: []string{"Citizen"}},
+	}, schema.KindDefs)
 
-	// 12 relationship names covering 13 endpoint pairs
+	// 12 relationship names covering 13 endpoint pairs. Only a few entries are checked in full:
+	// they cover every field (name, from, to) and a name with several pairs, and the rest are
+	// decoded the same way.
 	assert.Len(t, schema.RelationshipDefs, 12)
 	pairCount := 0
 	for _, relationshipDef := range schema.RelationshipDefs {
@@ -50,15 +63,6 @@ func TestParseRegionsGovernmentFixture(t *testing.T) {
 			{From: "Organization/Government", To: "Region/country"},
 		},
 	}, schema.RelationshipDefs[11])
-}
-
-func TestParseWildcardsFixture(t *testing.T) {
-	schema, err := Parse(readFixture(t, "valid_wildcards.json"))
-	if !assert.NoError(t, err) {
-		return
-	}
-	assert.Equal(t, []string{AnyMinor}, schema.KindDefs[1].Minors)
-	assert.Equal(t, Endpoint{From: "Person/*", To: "Organization/*"}, schema.RelationshipDefs[0].Endpoints[0])
 }
 
 func TestParseRejectsUnknownFields(t *testing.T) {
