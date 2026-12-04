@@ -10,15 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func parseFixture(t *testing.T, name string) *Schema {
-	t.Helper()
-	schema, err := Parse(readFixture(t, name))
-	if err != nil {
-		t.Fatalf("failed to parse fixture %s: %v", name, err)
-	}
-	return schema
-}
-
 func TestValidateValidFixtures(t *testing.T) {
 	for _, fixture := range []string{"lk_regions_government.json", "valid_wildcards.json"} {
 		t.Run(fixture, func(t *testing.T) {
@@ -69,13 +60,6 @@ var ruleFixtures = map[string]struct {
 		path:            "relationshipDefs[0].endpoints[0].from",
 		messageContains: `unknown kind Organization/*: Major "Organization" is not declared`,
 	},
-}
-
-// Fixtures in testdata/invalid that Parse rejects, so they never reach Validate.
-var parseErrorFixtures = map[string]bool{
-	"unknown_top_level_key.json": true,
-	"category_field.json":        true,
-	"cardinality_field.json":     true,
 }
 
 func TestValidateRuleFixtures(t *testing.T) {

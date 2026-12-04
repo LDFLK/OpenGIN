@@ -4,21 +4,11 @@
 package graphschema
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
-
-func readFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", name))
-	if err != nil {
-		t.Fatalf("failed to read fixture %s: %v", name, err)
-	}
-	return data
-}
 
 func TestParseRegionsGovernmentFixture(t *testing.T) {
 	schema, err := Parse(readFixture(t, "lk_regions_government.json"))
