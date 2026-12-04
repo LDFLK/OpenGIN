@@ -93,6 +93,7 @@ func TestParseKindRef(t *testing.T) {
 func TestFormatKindRef(t *testing.T) {
 	assert.Equal(t, "region/country", FormatKindRef("region", "country"))
 	assert.Equal(t, "Person/*", FormatKindRef("Person", AnyMinor))
+	assert.Equal(t, "  Person  /  *  ", FormatKindRef("  Person  ", "  *  "))
 }
 
 func TestKindRefRoundTrip(t *testing.T) {
@@ -106,6 +107,40 @@ func TestKindRefRoundTrip(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, ref, FormatKindRef(major, minor))
 	}
+}
+
+func TestKindRefRoundTripFromParts(t *testing.T) {
+	tests := map[string]struct {
+		major string
+		minor string
+	}{
+		"simple kind":        {major: "region", minor: "country"},
+		"minor with subtype": {major: "region", minor: "country-level-1+lk-province"},
+		"wildcard minor":     {major: "Person", minor: AnyMinor},
+		// Parsing splits on the first "/", so a "/" in the Minor survives the round trip.
+		"minor with slash": {major: "region", minor: "a/b"},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			major, minor, err := ParseKindRef(FormatKindRef(tc.major, tc.minor))
+			assert.NoError(t, err)
+			assert.Equal(t, tc.major, major)
+			assert.Equal(t, tc.minor, minor)
+		})
+	}
+}
+
+// A Major containing "/" does not survive the round trip. Valid schemas never have one, since
+// Validate requires Majors to be identifiers; this pins the documented limitation.
+func TestKindRefRoundTripMajorWithSlash(t *testing.T) {
+	ref := FormatKindRef("a/b", "c")
+	assert.Equal(t, "a/b/c", ref)
+
+	major, minor, err := ParseKindRef(ref)
+	assert.NoError(t, err)
+	assert.Equal(t, "a", major)
+	assert.Equal(t, "b/c", minor)
 }
 
 func TestAllowedPairs(t *testing.T) {

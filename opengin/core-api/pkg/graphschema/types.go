@@ -71,6 +71,11 @@ func ParseKindRef(ref string) (major string, minor string, err error) {
 }
 
 // FormatKindRef joins a Major and Minor kind into a kind reference, e.g. "region/country".
+//
+// It does not check its arguments. ParseKindRef returns the same Major and Minor only when
+// both are non-empty and the Major contains no "/", since parsing splits on the first one:
+// FormatKindRef("a/b", "c") is "a/b/c", which parses as ("a", "b/c"). Majors in a valid schema
+// always meet this, because Validate requires them to be identifiers.
 func FormatKindRef(major string, minor string) string {
 	return major + KindSeparator + minor
 }
