@@ -1,0 +1,27 @@
+{
+  "kindDefs": [
+    {
+      "major": "Region",
+      "minors": [
+        "country"
+      ]
+    },
+    {
+      "major": "Region",
+      "minors": [
+        "province"
+      ]
+    }
+  ],
+  "relationshipDefs": [
+    {
+      "name": "has_province",
+      "endpoints": [
+        {
+          "from": "Region/country",
+          "to": "Region/province"
+        }
+      ]
+    }
+  ]
+}
