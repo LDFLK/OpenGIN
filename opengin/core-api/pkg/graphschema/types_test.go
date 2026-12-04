@@ -37,6 +37,23 @@ func TestParseKindRef(t *testing.T) {
 			expectedMajor: "region",
 			expectedMinor: "a/b",
 		},
+		// ParseKindRef only splits; a "/" left in the Minor is rejected by Validate, not here.
+		"trailing separator": {
+			input:         "region/a/",
+			expectedMajor: "region",
+			expectedMinor: "a/",
+		},
+		// ParseKindRef does not check that the Major is a valid or declared name; Validate does.
+		"wildcard major": {
+			input:         "*/Department",
+			expectedMajor: "*",
+			expectedMinor: "Department",
+		},
+		"separator only": {
+			input:          "/",
+			expectError:    true,
+			expectErrorMsg: "Major is empty",
+		},
 		"missing separator": {
 			input:          "region",
 			expectError:    true,
