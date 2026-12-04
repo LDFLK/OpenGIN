@@ -42,7 +42,11 @@ var ruleFixtures = map[string]struct {
 	"missing_minors.json":     {path: "kindDefs[1].minors", messageContains: "at least one minor kind is required"},
 	"empty_minor.json":        {path: "kindDefs[0].minors[1]", messageContains: "must not be empty"},
 	"minor_with_slash.json":   {path: "kindDefs[0].minors[1]", messageContains: `"province/east" must not contain "/"`},
-	"duplicate_minor.json":    {path: "kindDefs[0].minors[2]", messageContains: `duplicate minor kind "country"`},
+	"minor_empty_segment.json": {
+		path:            "kindDefs[0].minors[1]",
+		messageContains: `invalid minor kind "country-level-1+": segments must be non-empty`,
+	},
+	"duplicate_minor.json": {path: "kindDefs[0].minors[2]", messageContains: `duplicate minor kind "country"`},
 
 	// relationshipDefs
 	"missing_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: "name is required"},
@@ -169,6 +173,21 @@ func TestValidateKindReferences(t *testing.T) {
 		"minor with slash under a Major with explicit minors": {
 			from: "Organization/Minister", to: "Organization/Minister/East",
 			expectedPath: "relationshipDefs[0].endpoints[0].to", expected: `minor kind "Minister/East" must not contain "/"`,
+		},
+		"subtype minor under a wildcard Major": {
+			from: "Person/Citizen+lk-voter", to: "Organization/Minister",
+		},
+		"minor with empty segment under a wildcard Major": {
+			from: "Person/a++b", to: "Organization/Minister",
+			expectedPath: "relationshipDefs[0].endpoints[0].from", expected: `invalid minor kind "a++b": segments must be non-empty`,
+		},
+		"whitespace minor under a wildcard Major": {
+			from: "Person/  ", to: "Organization/Minister",
+			expectedPath: "relationshipDefs[0].endpoints[0].from", expected: "segments must be non-empty",
+		},
+		"minor with empty segment under a Major with explicit minors": {
+			from: "Organization/Minister+", to: "Organization/Department",
+			expectedPath: "relationshipDefs[0].endpoints[0].from", expected: "segments must be non-empty",
 		},
 		"empty from": {
 			from: "", to: "Organization/Minister",

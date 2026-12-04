@@ -20,6 +20,11 @@ const KindSeparator = "/"
 // Major, and in a kind reference ("Organization/*") it matches every minor kind of that Major.
 const AnyMinor = "*"
 
+// MinorSegmentSeparator separates the levels of a Minor kind, e.g.
+// "country-level-2+lk-electoral-district". Filtering entities by a Minor kind also matches
+// its subtypes, the values that continue after a "+".
+const MinorSegmentSeparator = "+"
+
 // Schema is the complete graph schema for a deployment.
 type Schema struct {
 	Description      string            `json:"description,omitempty" bson:"description,omitempty"`
@@ -68,6 +73,25 @@ func ParseKindRef(ref string) (major string, minor string, err error) {
 // FormatKindRef joins a Major and Minor kind into a kind reference, e.g. "region/country".
 func FormatKindRef(major string, minor string) string {
 	return major + KindSeparator + minor
+}
+
+// ValidateMinorKind rejects a Minor kind whose "+" segments are empty or only whitespace.
+// A leading, trailing or doubled "+" leaves an empty segment ("+a", "a+", "a++b"), and a
+// whitespace-only value or segment is just as blank. Such values are rejected so that a
+// filter on a Minor kind prefix cannot be widened by a malformed value.
+//
+// An empty string is accepted: callers decide whether a Minor kind is required (a schema
+// requires one, while an entity filter treats an empty Minor kind as "any").
+func ValidateMinorKind(minor string) error {
+	if minor == "" {
+		return nil
+	}
+	for _, segment := range strings.Split(minor, MinorSegmentSeparator) {
+		if strings.TrimSpace(segment) == "" {
+			return fmt.Errorf("invalid minor kind %q: segments must be non-empty", minor)
+		}
+	}
+	return nil
 }
 
 // AllowedPairs returns the (from, to) pairs declared for the relationship name, or nil if the

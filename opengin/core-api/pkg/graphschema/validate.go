@@ -99,12 +99,15 @@ func validateKindDefs(kindDefs []KindDef, addViolation violationFunc) declaredKi
 		seenMinors := map[string]bool{}
 		for j, minor := range kindDef.Minors {
 			minorPath := fmt.Sprintf("kindDefs[%d].minors[%d]", i, j)
+			segmentErr := ValidateMinorKind(minor)
 
 			switch {
 			case minor == "":
 				addViolation(minorPath, "minor kind must not be empty")
 			case strings.Contains(minor, KindSeparator):
 				addViolation(minorPath, "minor kind %q must not contain %q", minor, KindSeparator)
+			case segmentErr != nil:
+				addViolation(minorPath, "%v", segmentErr)
 			case seenMinors[minor]:
 				addViolation(minorPath, "duplicate minor kind %q", minor)
 			}
@@ -166,7 +169,8 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 }
 
 // validateKindRef checks that ref is a "Major/Minor" reference to a declared kind. "Major/*"
-// matches any minor of a declared Major, and a Major that lists "*" accepts any minor.
+// matches any minor of a declared Major, and a Major that lists "*" accepts any minor that
+// could itself be declared (no "/", no empty "+" segments).
 func validateKindRef(path string, ref string, declared declaredKinds, addViolation violationFunc) {
 	if ref == "" {
 		addViolation(path, "kind is required")
@@ -194,6 +198,12 @@ func validateKindRef(path string, ref string, declared declaredKinds, addViolati
 	if strings.Contains(minor, KindSeparator) {
 		addViolation(path, "minor kind %q must not contain %q", minor, KindSeparator)
 		return
+	}
+	if minor != AnyMinor {
+		if err := ValidateMinorKind(minor); err != nil {
+			addViolation(path, "%v", err)
+			return
+		}
 	}
 	if minor == AnyMinor || minors[AnyMinor] {
 		return

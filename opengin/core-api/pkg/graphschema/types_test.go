@@ -136,3 +136,37 @@ func TestAllowedPairsNilSchema(t *testing.T) {
 	var schema *Schema
 	assert.Nil(t, schema.AllowedPairs("province"))
 }
+
+func TestValidateMinorKind(t *testing.T) {
+	tests := map[string]struct {
+		minor       string
+		expectError bool
+	}{
+		"empty is accepted":           {minor: "", expectError: false},
+		"single segment":              {minor: "country-level-2", expectError: false},
+		"two segments":                {minor: "country-level-2+lk-electoral-district", expectError: false},
+		"three segments":              {minor: "country-level-2+lk-electoral-district+ward", expectError: false},
+		"hyphens are not separators":  {minor: "country-level-2-lk", expectError: false},
+		"wildcard":                    {minor: AnyMinor, expectError: false},
+		"only separator":              {minor: "+", expectError: true},
+		"leading separator":           {minor: "+country-level-2", expectError: true},
+		"trailing separator":          {minor: "country-level-2+", expectError: true},
+		"doubled separator":           {minor: "country-level-2++lk-electoral-district", expectError: true},
+		"only separators":             {minor: "++", expectError: true},
+		"only spaces":                 {minor: "   ", expectError: true},
+		"only a tab":                  {minor: "\t", expectError: true},
+		"whitespace trailing segment": {minor: "country-level-2+ ", expectError: true},
+		"whitespace middle segment":   {minor: "country-level-2+  +ward", expectError: true},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := ValidateMinorKind(tc.minor)
+			if tc.expectError {
+				assert.ErrorContains(t, err, "segments must be non-empty")
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
