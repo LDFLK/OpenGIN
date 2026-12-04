@@ -11,10 +11,11 @@ import (
 
 func TestParseKindRef(t *testing.T) {
 	tests := map[string]struct {
-		input         string
-		expectedMajor string
-		expectedMinor string
-		expectError   bool
+		input          string
+		expectedMajor  string
+		expectedMinor  string
+		expectError    bool
+		expectErrorMsg string
 	}{
 		"simple kind": {
 			input:         "Organization/Department",
@@ -37,20 +38,24 @@ func TestParseKindRef(t *testing.T) {
 			expectedMinor: "a/b",
 		},
 		"missing separator": {
-			input:       "region",
-			expectError: true,
+			input:          "region",
+			expectError:    true,
+			expectErrorMsg: "expected Major/Minor",
 		},
 		"empty major": {
-			input:       "/country",
-			expectError: true,
+			input:          "/country",
+			expectError:    true,
+			expectErrorMsg: "Major is empty",
 		},
 		"empty minor": {
-			input:       "region/",
-			expectError: true,
+			input:          "region/",
+			expectError:    true,
+			expectErrorMsg: "Minor is empty",
 		},
 		"empty string": {
-			input:       "",
-			expectError: true,
+			input:          "",
+			expectError:    true,
+			expectErrorMsg: "expected Major/Minor",
 		},
 	}
 
@@ -58,7 +63,7 @@ func TestParseKindRef(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			major, minor, err := ParseKindRef(tc.input)
 			if tc.expectError {
-				assert.Error(t, err)
+				assert.ErrorContains(t, err, tc.expectErrorMsg)
 				return
 			}
 			assert.NoError(t, err)
