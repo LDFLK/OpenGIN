@@ -14,7 +14,6 @@ so the purpose of each file is recorded here.
 
 | File | Expected result |
 |---|---|
-| `tree_with_loader_keys.json` | Parse error: a hierarchical loader-style document (`major`, `minor`, `file`, `geojson`, `children`, ...) is not the graph schema format, so its keys are unknown. |
 | `invalid/cardinality_field.json` | Parse error, unknown key "cardinality". Cardinality is not part of the v1 schema. |
 | `invalid/category_field.json` | Parse error, unknown key "category". Category is not part of the v1 schema. |
 | `invalid/duplicate_endpoint_pair.json` | Violation at `relationshipDefs[0].endpoints[1]`: duplicate pair Region/country -> Region/province. |

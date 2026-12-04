@@ -67,18 +67,28 @@ func TestParseFullSchema(t *testing.T) {
 
 func TestParseRejectsUnknownFields(t *testing.T) {
 	tests := map[string]struct {
-		fixture      string
+		fixture      string // file in testdata; used when input is empty
+		input        string
 		unknownField string
 	}{
-		"hierarchical loader document": {fixture: "tree_with_loader_keys.json", unknownField: "major"},
-		"unknown top-level key":        {fixture: "invalid/unknown_top_level_key.json", unknownField: "namespace"},
-		"category on a relationship":   {fixture: "invalid/category_field.json", unknownField: "category"},
-		"cardinality on an endpoint":   {fixture: "invalid/cardinality_field.json", unknownField: "cardinality"},
+		// A hierarchical loader document is not the graph schema format. Decoding stops at the
+		// first unknown key, so only "major" is ever reported; the keys after it are not checked.
+		"hierarchical loader document": {
+			input:        `{"major": "Region", "minor": "country", "file": "country.csv", "children": []}`,
+			unknownField: "major",
+		},
+		"unknown top-level key":      {fixture: "invalid/unknown_top_level_key.json", unknownField: "namespace"},
+		"category on a relationship": {fixture: "invalid/category_field.json", unknownField: "category"},
+		"cardinality on an endpoint": {fixture: "invalid/cardinality_field.json", unknownField: "cardinality"},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			schema, err := Parse(readFixture(t, tc.fixture))
+			src := []byte(tc.input)
+			if tc.input == "" {
+				src = readFixture(t, tc.fixture)
+			}
+			schema, err := Parse(src)
 			assert.Nil(t, schema)
 			if assert.Error(t, err) {
 				assert.Contains(t, err.Error(), `unknown field "`+tc.unknownField+`"`)
