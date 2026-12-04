@@ -1,7 +1,7 @@
 {
   "kindDefs": [
     {
-      "major": "region",
+      "major": "Region",
       "minors": [
         "country",
         "province"

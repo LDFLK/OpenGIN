@@ -1,7 +1,7 @@
 {
   "kindDefs": [
     {
-      "major": "region",
+      "major": "Region",
       "minors": [
         "country",
         "province"
@@ -14,8 +14,8 @@
       "category": "COMPOSITION",
       "endpoints": [
         {
-          "from": "region/country",
-          "to": "region/province"
+          "from": "Region/country",
+          "to": "Region/province"
         }
       ]
     }

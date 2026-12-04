@@ -1,7 +1,7 @@
 {
   "kindDefs": [
     {
-      "major": "region",
+      "major": "Region",
       "minors": [
         "country",
         "district"
@@ -21,7 +21,7 @@
       "endpoints": [
         {
           "from": "Organization/Department",
-          "to": "region/district"
+          "to": "Region/district"
         }
       ]
     },
@@ -30,7 +30,7 @@
       "endpoints": [
         {
           "from": "Organization/Government",
-          "to": "region/country"
+          "to": "Region/country"
         }
       ]
     }

@@ -29,7 +29,7 @@ var ruleFixtures = map[string]struct {
 	"missing_major.json":      {path: "kindDefs[1].major", messageContains: "major is required"},
 	"invalid_major_name.json": {path: "kindDefs[0].major", messageContains: `"lk-region" must match`},
 	"reserved_major.json":     {path: "kindDefs[1].major", messageContains: `"Dataset" is reserved`},
-	"duplicate_major.json":    {path: "kindDefs[1].major", messageContains: `duplicate Major "region"; add its minors to kindDefs[0]`},
+	"duplicate_major.json":    {path: "kindDefs[1].major", messageContains: `duplicate Major "Region"; add its minors to kindDefs[0]`},
 	"missing_minors.json":     {path: "kindDefs[1].minors", messageContains: "at least one minor kind is required"},
 	"empty_minor.json":        {path: "kindDefs[0].minors[1]", messageContains: "must not be empty"},
 	"minor_with_slash.json":   {path: "kindDefs[0].minors[1]", messageContains: `"province/east" must not contain "/"`},
@@ -50,12 +50,12 @@ var ruleFixtures = map[string]struct {
 	"empty_endpoints.json": {path: "relationshipDefs[0].endpoints", messageContains: "at least one endpoint pair is required"},
 	"duplicate_endpoint_pair.json": {
 		path:            "relationshipDefs[0].endpoints[1]",
-		messageContains: "duplicate pair region/country -> region/province; same as endpoints[0]",
+		messageContains: "duplicate pair Region/country -> Region/province; same as endpoints[0]",
 	},
 
 	// kind references
-	"malformed_kind_reference.json": {path: "relationshipDefs[0].endpoints[0].to", messageContains: `"region" is not in Major/Minor form`},
-	"unknown_kind_reference.json":   {path: "relationshipDefs[0].endpoints[0].to", messageContains: "unknown kind region/district"},
+	"malformed_kind_reference.json": {path: "relationshipDefs[0].endpoints[0].to", messageContains: `"Region" is not in Major/Minor form`},
+	"unknown_kind_reference.json":   {path: "relationshipDefs[0].endpoints[0].to", messageContains: "unknown kind Region/district"},
 	"wildcard_unknown_major.json": {
 		path:            "relationshipDefs[0].endpoints[0].from",
 		messageContains: `unknown kind Organization/*: Major "Organization" is not declared`,
@@ -97,11 +97,11 @@ func TestValidateNilSchema(t *testing.T) {
 func TestValidateCollectsAllViolationsInOrder(t *testing.T) {
 	schema := &Schema{
 		KindDefs: []KindDef{
-			{Major: "region", Minors: []string{"country", "country"}},
+			{Major: "Region", Minors: []string{"country", "country"}},
 			{Major: "Dataset", Minors: []string{"tabular"}},
 		},
 		RelationshipDefs: []RelationshipDef{
-			{Name: "bad-name", Endpoints: []Endpoint{{From: "region/country", To: "region/district"}}},
+			{Name: "bad-name", Endpoints: []Endpoint{{From: "Region/country", To: "Region/district"}}},
 			{Name: "empty"},
 		},
 	}
@@ -201,7 +201,7 @@ func TestValidateKindReferences(t *testing.T) {
 }
 
 func TestValidateAllowsSchemaWithoutRelationships(t *testing.T) {
-	schema := &Schema{KindDefs: []KindDef{{Major: "region", Minors: []string{"country"}}}}
+	schema := &Schema{KindDefs: []KindDef{{Major: "Region", Minors: []string{"country"}}}}
 	assert.Empty(t, Validate(schema))
 }
 

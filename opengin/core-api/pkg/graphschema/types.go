@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// KindSeparator separates the Major and Minor parts of a kind reference, e.g. "region/country".
+// KindSeparator separates the Major and Minor parts of a kind reference, e.g. "Region/country".
 const KindSeparator = "/"
 
 // AnyMinor is the wildcard Minor kind. In KindDef.Minors it allows any minor kind under the
@@ -53,7 +53,7 @@ type Endpoint struct {
 	To   string `json:"to" bson:"to"`
 }
 
-// ParseKindRef splits a kind reference such as "region/country-level-1+lk-province" into its
+// ParseKindRef splits a kind reference such as "Region/country-level-1+lk-province" into its
 // Major and Minor parts. It splits on the first separator, so only the Major part is guaranteed
 // to be free of "/". Both parts must be non-empty.
 func ParseKindRef(ref string) (major string, minor string, err error) {
@@ -70,7 +70,7 @@ func ParseKindRef(ref string) (major string, minor string, err error) {
 	return major, minor, nil
 }
 
-// FormatKindRef joins a Major and Minor kind into a kind reference, e.g. "region/country".
+// FormatKindRef joins a Major and Minor kind into a kind reference, e.g. "Region/country".
 //
 // It does not check its arguments. ParseKindRef returns the same Major and Minor only when
 // both are non-empty and the Major contains no "/", since parsing splits on the first one:

@@ -1,7 +1,7 @@
 {
   "kindDefs": [
     {
-      "major": "region",
+      "major": "Region",
       "minors": [
         "country",
         "province/east"
@@ -13,8 +13,8 @@
       "name": "has_province",
       "endpoints": [
         {
-          "from": "region/country",
-          "to": "region/province/east"
+          "from": "Region/country",
+          "to": "Region/province/east"
         }
       ]
     }

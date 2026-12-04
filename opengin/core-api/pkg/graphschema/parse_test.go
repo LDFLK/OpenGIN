@@ -38,7 +38,7 @@ func TestParseRegionsGovernmentFixture(t *testing.T) {
 	assert.Equal(t, RelationshipDef{
 		Name: "province",
 		Endpoints: []Endpoint{
-			{From: "region/country", To: "region/country-level-1+lk-province"},
+			{From: "Region/country", To: "Region/country-level-1+lk-province"},
 		},
 	}, schema.RelationshipDefs[0])
 
@@ -46,8 +46,8 @@ func TestParseRegionsGovernmentFixture(t *testing.T) {
 	assert.Equal(t, RelationshipDef{
 		Name: "located_in",
 		Endpoints: []Endpoint{
-			{From: "Organization/Department", To: "region/country-level-2+lk-administrative-district"},
-			{From: "Organization/Government", To: "region/country"},
+			{From: "Organization/Department", To: "Region/country-level-2+lk-administrative-district"},
+			{From: "Organization/Government", To: "Region/country"},
 		},
 	}, schema.RelationshipDefs[11])
 }
@@ -138,11 +138,11 @@ func TestParseMalformedInput(t *testing.T) {
 			errorContains: "invalid graph schema",
 		},
 		"top-level array": {
-			input:         `[{"major": "region"}]`,
+			input:         `[{"major": "Region"}]`,
 			errorContains: "cannot unmarshal array",
 		},
 		"wrong field type": {
-			input:         `{"kindDefs": [{"major": "region", "minors": "country"}]}`,
+			input:         `{"kindDefs": [{"major": "Region", "minors": "country"}]}`,
 			errorContains: "cannot unmarshal string",
 		},
 		"second JSON object": {

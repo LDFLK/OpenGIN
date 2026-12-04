@@ -23,8 +23,8 @@ func TestParseKindRef(t *testing.T) {
 			expectedMinor: "Department",
 		},
 		"minor with plus and dashes": {
-			input:         "region/country-level-1+lk-province",
-			expectedMajor: "region",
+			input:         "Region/country-level-1+lk-province",
+			expectedMajor: "Region",
 			expectedMinor: "country-level-1+lk-province",
 		},
 		"wildcard minor": {
@@ -33,14 +33,14 @@ func TestParseKindRef(t *testing.T) {
 			expectedMinor: AnyMinor,
 		},
 		"splits on first separator only": {
-			input:         "region/a/b",
-			expectedMajor: "region",
+			input:         "Region/a/b",
+			expectedMajor: "Region",
 			expectedMinor: "a/b",
 		},
 		// ParseKindRef only splits; a "/" left in the Minor is rejected by Validate, not here.
 		"trailing separator": {
-			input:         "region/a/",
-			expectedMajor: "region",
+			input:         "Region/a/",
+			expectedMajor: "Region",
 			expectedMinor: "a/",
 		},
 		// ParseKindRef does not check that the Major is a valid or declared name; Validate does.
@@ -55,7 +55,7 @@ func TestParseKindRef(t *testing.T) {
 			expectErrorMsg: "Major is empty",
 		},
 		"missing separator": {
-			input:          "region",
+			input:          "Region",
 			expectError:    true,
 			expectErrorMsg: "expected Major/Minor",
 		},
@@ -65,7 +65,7 @@ func TestParseKindRef(t *testing.T) {
 			expectErrorMsg: "Major is empty",
 		},
 		"empty minor": {
-			input:          "region/",
+			input:          "Region/",
 			expectError:    true,
 			expectErrorMsg: "Minor is empty",
 		},
@@ -91,15 +91,15 @@ func TestParseKindRef(t *testing.T) {
 }
 
 func TestFormatKindRef(t *testing.T) {
-	assert.Equal(t, "region/country", FormatKindRef("region", "country"))
+	assert.Equal(t, "Region/country", FormatKindRef("Region", "country"))
 	assert.Equal(t, "Person/*", FormatKindRef("Person", AnyMinor))
 	assert.Equal(t, "  Person  /  *  ", FormatKindRef("  Person  ", "  *  "))
 }
 
 func TestKindRefRoundTrip(t *testing.T) {
 	refs := []string{
-		"region/country",
-		"region/country-level-3+lk-divisional-secretariat-division",
+		"Region/country",
+		"Region/country-level-3+lk-divisional-secretariat-division",
 		"Organization/Minister",
 	}
 	for _, ref := range refs {
@@ -114,11 +114,11 @@ func TestKindRefRoundTripFromParts(t *testing.T) {
 		major string
 		minor string
 	}{
-		"simple kind":        {major: "region", minor: "country"},
-		"minor with subtype": {major: "region", minor: "country-level-1+lk-province"},
+		"simple kind":        {major: "Region", minor: "country"},
+		"minor with subtype": {major: "Region", minor: "country-level-1+lk-province"},
 		"wildcard minor":     {major: "Person", minor: AnyMinor},
 		// Parsing splits on the first "/", so a "/" in the Minor survives the round trip.
-		"minor with slash": {major: "region", minor: "a/b"},
+		"minor with slash": {major: "Region", minor: "a/b"},
 	}
 
 	for name, tc := range tests {
@@ -153,14 +153,14 @@ func TestAllowedPairs(t *testing.T) {
 		"single pair": {
 			name: "province",
 			expected: []Endpoint{
-				{From: "region/country", To: "region/country-level-1+lk-province"},
+				{From: "Region/country", To: "Region/country-level-1+lk-province"},
 			},
 		},
 		"several pairs for one name": {
 			name: "located_in",
 			expected: []Endpoint{
-				{From: "Organization/Department", To: "region/country-level-2+lk-administrative-district"},
-				{From: "Organization/Government", To: "region/country"},
+				{From: "Organization/Department", To: "Region/country-level-2+lk-administrative-district"},
+				{From: "Organization/Government", To: "Region/country"},
 			},
 		},
 		"undeclared name": {
