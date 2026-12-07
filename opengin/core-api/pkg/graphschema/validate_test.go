@@ -11,7 +11,7 @@ import (
 )
 
 func TestValidateValidFixtures(t *testing.T) {
-	for _, fixture := range []string{"lk_regions_government.json", "valid_wildcards.json"} {
+	for _, fixture := range []string{regionsGovernmentFixture, "valid_wildcards.json"} {
 		t.Run(fixture, func(t *testing.T) {
 			assert.Empty(t, Validate(parseFixture(t, fixture)))
 		})

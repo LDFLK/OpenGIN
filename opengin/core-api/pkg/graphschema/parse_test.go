@@ -11,7 +11,7 @@ import (
 )
 
 func TestParseFullSchema(t *testing.T) {
-	schema, err := Parse(readFixture(t, "lk_regions_government.json"))
+	schema, err := Parse(readFixture(t, regionsGovernmentFixture))
 	if !assert.NoError(t, err) {
 		return
 	}

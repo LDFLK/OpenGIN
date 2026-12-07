@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Values from testdata/lk_regions_government.json.
+// Values from regionsGovernmentFixture.
 const (
 	fixtureRelationships   = 12
 	localGovernmentKind    = "Region/country-level-3+lk-local-government"
@@ -43,7 +43,7 @@ func TestApplyPatches(t *testing.T) {
 		"empty patch leaves the schema unchanged": {
 			patch: Patch{},
 			check: func(t *testing.T, result *Schema) {
-				assert.Equal(t, parseFixture(t, "lk_regions_government.json"), result)
+				assert.Equal(t, parseFixture(t, regionsGovernmentFixture), result)
 			},
 		},
 		"description replaces the schema description": {
@@ -175,7 +175,7 @@ func TestApplyPatches(t *testing.T) {
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			result, violations := Apply(parseFixture(t, "lk_regions_government.json"), &tc.patch)
+			result, violations := Apply(parseFixture(t, regionsGovernmentFixture), &tc.patch)
 			if assert.Empty(t, violations) && assert.NotNil(t, result) {
 				tc.check(t, result)
 			}
@@ -278,7 +278,7 @@ func TestApplyViolations(t *testing.T) {
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			result, violations := Apply(parseFixture(t, "lk_regions_government.json"), &tc.patch)
+			result, violations := Apply(parseFixture(t, regionsGovernmentFixture), &tc.patch)
 			assert.Nil(t, result)
 			if assert.Len(t, violations, len(tc.expected), "got %v", violations) {
 				for i, expected := range tc.expected {
@@ -394,7 +394,7 @@ func TestApplyNilInputs(t *testing.T) {
 		assert.Equal(t, "there is no schema to patch", violations[0].Message)
 	}
 
-	result, violations = Apply(parseFixture(t, "lk_regions_government.json"), nil)
+	result, violations = Apply(parseFixture(t, regionsGovernmentFixture), nil)
 	assert.Nil(t, result)
 	if assert.Len(t, violations, 1) {
 		assert.Equal(t, "patch is required", violations[0].Message)
@@ -424,9 +424,9 @@ func TestApplyDoesNotModifyBase(t *testing.T) {
 
 	for name, patch := range patches {
 		t.Run(name, func(t *testing.T) {
-			base := parseFixture(t, "lk_regions_government.json")
+			base := parseFixture(t, regionsGovernmentFixture)
 			Apply(base, &patch)
-			assert.Equal(t, parseFixture(t, "lk_regions_government.json"), base)
+			assert.Equal(t, parseFixture(t, regionsGovernmentFixture), base)
 		})
 	}
 }
@@ -438,7 +438,7 @@ func TestApplyResultDoesNotShareMemoryWithPatch(t *testing.T) {
 			{Name: "LOCATED_IN_CITY", Endpoints: []Endpoint{{From: "Organization/Department", To: "Place/City"}}},
 		},
 	}}
-	result, violations := Apply(parseFixture(t, "lk_regions_government.json"), &patch)
+	result, violations := Apply(parseFixture(t, regionsGovernmentFixture), &patch)
 	if !assert.Empty(t, violations) {
 		return
 	}

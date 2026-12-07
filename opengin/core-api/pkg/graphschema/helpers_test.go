@@ -12,6 +12,10 @@ import (
 // Shared test helpers and fixture tables for the graphschema tests. Fixture files live in
 // testdata; testdata/README.md describes what each one is for.
 
+// regionsGovernmentFixture is the main valid fixture: a realistic schema (Sri Lanka regions and
+// government structure) used by the Parse, Validate and Apply tests.
+const regionsGovernmentFixture = "lk_regions_government.json"
+
 // readFixture returns the raw contents of testdata/<name>.
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()
