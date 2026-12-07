@@ -45,7 +45,7 @@ var ruleFixtures = map[string]struct {
 	"reserved_relationship_name.json": {path: "relationshipDefs[1].name", messageContains: `"IS_ATTRIBUTE" is reserved for system use`},
 	"duplicate_relationship_name.json": {
 		path:            "relationshipDefs[1].name",
-		messageContains: `duplicate relationship "located_in"; add the pair to relationshipDefs[0].endpoints`,
+		messageContains: `duplicate relationship "LOCATED_IN"; add the pair to relationshipDefs[0].endpoints`,
 	},
 	"empty_endpoints.json": {path: "relationshipDefs[0].endpoints", messageContains: "at least one endpoint pair is required"},
 	"duplicate_endpoint_pair.json": {
@@ -103,7 +103,7 @@ func TestValidateCollectsAllViolationsInOrder(t *testing.T) {
 		},
 		RelationshipDefs: []RelationshipDef{
 			{Name: "bad-name", Endpoints: []Endpoint{{From: "Region/country", To: "Region/district"}}},
-			{Name: "empty"},
+			{Name: "EMPTY"},
 		},
 	}
 
@@ -185,7 +185,7 @@ func TestValidateKindReferences(t *testing.T) {
 			schema := &Schema{
 				KindDefs: kindDefs,
 				RelationshipDefs: []RelationshipDef{
-					{Name: "linked_to", Endpoints: []Endpoint{{From: tc.from, To: tc.to}}},
+					{Name: "LINKED_TO", Endpoints: []Endpoint{{From: tc.from, To: tc.to}}},
 				},
 			}
 			violations := Validate(schema)

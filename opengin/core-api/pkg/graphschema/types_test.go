@@ -152,8 +152,8 @@ func allowedPairsSchema() *Schema {
 			{Major: "Organization", Minors: []string{"Government", "Department"}},
 		},
 		RelationshipDefs: []RelationshipDef{
-			{Name: "province", Endpoints: []Endpoint{{From: "Region/country", To: "Region/province"}}},
-			{Name: "located_in", Endpoints: []Endpoint{
+			{Name: "AS_PROVINCE", Endpoints: []Endpoint{{From: "Region/country", To: "Region/province"}}},
+			{Name: "LOCATED_IN", Endpoints: []Endpoint{
 				{From: "Organization/Department", To: "Region/province"},
 				{From: "Organization/Government", To: "Region/country"},
 			}},
@@ -169,24 +169,24 @@ func TestAllowedPairs(t *testing.T) {
 		expected []Endpoint
 	}{
 		"single pair": {
-			name: "province",
+			name: "AS_PROVINCE",
 			expected: []Endpoint{
 				{From: "Region/country", To: "Region/province"},
 			},
 		},
 		"several pairs for one name": {
-			name: "located_in",
+			name: "LOCATED_IN",
 			expected: []Endpoint{
 				{From: "Organization/Department", To: "Region/province"},
 				{From: "Organization/Government", To: "Region/country"},
 			},
 		},
 		"undeclared name": {
-			name:     "not_declared",
+			name:     "NOT_DECLARED",
 			expected: nil,
 		},
 		"names are case-sensitive": {
-			name:     "Located_In",
+			name:     "located_in",
 			expected: nil,
 		},
 	}
@@ -201,15 +201,15 @@ func TestAllowedPairs(t *testing.T) {
 func TestAllowedPairsReturnsCopy(t *testing.T) {
 	schema := allowedPairsSchema()
 
-	pairs := schema.AllowedPairs("located_in")
+	pairs := schema.AllowedPairs("LOCATED_IN")
 	pairs[0] = Endpoint{From: "changed", To: "changed"}
 
-	assert.Equal(t, "Organization/Department", schema.AllowedPairs("located_in")[0].From)
+	assert.Equal(t, "Organization/Department", schema.AllowedPairs("LOCATED_IN")[0].From)
 }
 
 func TestAllowedPairsNilSchema(t *testing.T) {
 	var schema *Schema
-	assert.Nil(t, schema.AllowedPairs("province"))
+	assert.Nil(t, schema.AllowedPairs("AS_PROVINCE"))
 }
 
 func TestValidateMinorKind(t *testing.T) {

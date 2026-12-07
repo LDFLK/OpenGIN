@@ -26,73 +26,73 @@
   ],
   "relationshipDefs": [
     {
-      "name": "province",
+      "name": "AS_PROVINCE",
       "endpoints": [
         { "from": "Region/country", "to": "Region/country-level-1+lk-province" }
       ]
     },
     {
-      "name": "administrative_district",
+      "name": "AS_ADMINISTRATIVE_DISTRICT",
       "endpoints": [
         { "from": "Region/country-level-1+lk-province", "to": "Region/country-level-2+lk-administrative-district" }
       ]
     },
     {
-      "name": "divisional_secretariat_division",
+      "name": "AS_DIVISIONAL_SECRETARIAT_DIVISION",
       "endpoints": [
         { "from": "Region/country-level-2+lk-administrative-district", "to": "Region/country-level-3+lk-divisional-secretariat-division" }
       ]
     },
     {
-      "name": "grama_niladhari_division",
+      "name": "AS_GRAMA_NILADHARI_DIVISION",
       "endpoints": [
         { "from": "Region/country-level-3+lk-divisional-secretariat-division", "to": "Region/country-level-4+lk-grama-niladhari-division" }
       ]
     },
     {
-      "name": "local_government",
+      "name": "AS_LOCAL_GOVERNMENT",
       "endpoints": [
         { "from": "Region/country-level-2+lk-administrative-district", "to": "Region/country-level-3+lk-local-government" }
       ]
     },
     {
-      "name": "medical_officer_of_health",
+      "name": "AS_MEDICAL_OFFICER_OF_HEALTH",
       "endpoints": [
         { "from": "Region/country-level-2+lk-administrative-district", "to": "Region/country-level-3+lk-medical-officer-of-health" }
       ]
     },
     {
-      "name": "electoral_district",
+      "name": "AS_ELECTORAL_DISTRICT",
       "endpoints": [
         { "from": "Region/country-level-1+lk-province", "to": "Region/country-level-2+lk-electoral-district" }
       ]
     },
     {
-      "name": "electoral_polling_division",
+      "name": "AS_ELECTORAL_POLLING_DIVISION",
       "endpoints": [
         { "from": "Region/country-level-2+lk-electoral-district", "to": "Region/country-level-3+lk-electoral-polling-division" }
       ]
     },
     {
-      "name": "has_minister",
+      "name": "AS_MINISTER",
       "endpoints": [
         { "from": "Organization/Government", "to": "Organization/Minister" }
       ]
     },
     {
-      "name": "has_department",
+      "name": "AS_DEPARTMENT",
       "endpoints": [
         { "from": "Organization/Minister", "to": "Organization/Department" }
       ]
     },
     {
-      "name": "appointed_minister",
+      "name": "AS_APPOINTED",
       "endpoints": [
-        { "from": "Person/Citizen", "to": "Organization/Minister" }
+        { "from": "Organization/Minister", "to": "Person/Citizen" }
       ]
     },
     {
-      "name": "located_in",
+      "name": "LOCATED_IN",
       "endpoints": [
         { "from": "Organization/Department", "to": "Region/country-level-2+lk-administrative-district" },
         { "from": "Organization/Government", "to": "Region/country" }

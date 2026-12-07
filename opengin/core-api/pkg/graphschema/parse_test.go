@@ -49,7 +49,7 @@ func TestParseFullSchema(t *testing.T) {
 	assert.Equal(t, 13, pairCount)
 
 	assert.Equal(t, RelationshipDef{
-		Name: "province",
+		Name: "AS_PROVINCE",
 		Endpoints: []Endpoint{
 			{From: "Region/country", To: "Region/country-level-1+lk-province"},
 		},
@@ -57,7 +57,7 @@ func TestParseFullSchema(t *testing.T) {
 
 	// one name, several pairs
 	assert.Equal(t, RelationshipDef{
-		Name: "located_in",
+		Name: "LOCATED_IN",
 		Endpoints: []Endpoint{
 			{From: "Organization/Department", To: "Region/country-level-2+lk-administrative-district"},
 			{From: "Organization/Government", To: "Region/country"},

@@ -16,7 +16,7 @@
   ],
   "relationshipDefs": [
     {
-      "name": "works_at",
+      "name": "WORKS_AT",
       "endpoints": [
         {
           "from": "Person/*",

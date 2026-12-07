@@ -7,7 +7,7 @@ so the purpose of each file is recorded here.
 
 | File | Purpose |
 |---|---|
-| `lk_regions_government.json` | Sri Lanka region hierarchy plus government structure: 13 kinds, 12 relationship names, 13 endpoint pairs (`located_in` has two). |
+| `lk_regions_government.json` | Sri Lanka region hierarchy plus government structure: 13 kinds, 12 relationship names, 13 endpoint pairs (`LOCATED_IN` has two). |
 | `valid_wildcards.json` | `"*"` as a minor kind, and `Major/*` kind references in endpoints. |
 
 ## Rejected
@@ -19,7 +19,7 @@ so the purpose of each file is recorded here.
 | `invalid/duplicate_endpoint_pair.json` | Violation at `relationshipDefs[0].endpoints[1]`: duplicate pair Region/country -> Region/province. |
 | `invalid/duplicate_major.json` | Violation at `kindDefs[1].major`: duplicate Major "Region"; add minors to kindDefs[0]. |
 | `invalid/duplicate_minor.json` | Violation at `kindDefs[0].minors[2]`: duplicate minor kind "country". |
-| `invalid/duplicate_relationship_name.json` | Violation at `relationshipDefs[1].name`: duplicate "located_in"; add the pair to relationshipDefs[0].endpoints instead. |
+| `invalid/duplicate_relationship_name.json` | Violation at `relationshipDefs[1].name`: duplicate "LOCATED_IN"; add the pair to relationshipDefs[0].endpoints instead. |
 | `invalid/empty_kind_defs.json` | Violation at `kindDefs`: at least one kind definition is required. |
 | `invalid/empty_endpoints.json` | Violation at `relationshipDefs[0].endpoints`: required, non-empty. |
 | `invalid/empty_minor.json` | Violation at `kindDefs[0].minors[1]`: empty minor kind. |

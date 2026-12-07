@@ -10,7 +10,7 @@
   ],
   "relationshipDefs": [
     {
-      "name": "located_in",
+      "name": "LOCATED_IN",
       "endpoints": [
         {
           "from": "Organization/*",

@@ -10,7 +10,7 @@
   ],
   "relationshipDefs": [
     {
-      "name": "province",
+      "name": "AS_PROVINCE",
       "endpoints": [
         {
           "from": "Region/country",

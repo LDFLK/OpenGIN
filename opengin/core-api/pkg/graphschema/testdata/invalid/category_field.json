@@ -10,7 +10,7 @@
   ],
   "relationshipDefs": [
     {
-      "name": "has_province",
+      "name": "AS_PROVINCE",
       "category": "COMPOSITION",
       "endpoints": [
         {
