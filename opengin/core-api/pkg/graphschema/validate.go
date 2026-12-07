@@ -157,6 +157,10 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 			validateKindRef(endpointPath+".from", endpoint.From, declared, addViolation)
 			validateKindRef(endpointPath+".to", endpoint.To, declared, addViolation)
 
+			// Only exact repeats are duplicates. A pair that a wildcard pair already covers (e.g.
+			// Person/Citizen -> X alongside Person/* -> X) is allowed on purpose: it does not change
+			// what the schema allows, it can be intentional, and rejecting it would force patches
+			// that widen a pair to a wildcard to remove every narrower pair at the same time.
 			if first, exists := seenPairs[endpoint]; exists {
 				addViolation(endpointPath, "duplicate pair %s -> %s; same as endpoints[%d]", endpoint.From, endpoint.To, first)
 			} else {
