@@ -21,8 +21,11 @@ const ReservedRelationshipName = systemkinds.AttributeRelationship
 
 // identifierPattern restricts Major kinds and relationship names, which become Neo4j labels and
 // relationship types and are concatenated into Cypher queries.
-// must start with a letter or _, followed only by letters, digits and _
 var identifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// identifierRule describes identifierPattern in plain words for error messages. Keep the two
+// in sync.
+const identifierRule = "must start with a letter or underscore and contain only letters, digits and underscores"
 
 // Violation describes one schema rule that a document breaks. Path locates the offending value
 // in the document, e.g. "relationshipDefs[11].endpoints[0].to".
@@ -80,7 +83,7 @@ func validateKindDefs(kindDefs []KindDef, addViolation violationFunc) declaredKi
 		case kindDef.Major == "":
 			addViolation(majorPath, "major is required")
 		case !identifierPattern.MatchString(kindDef.Major):
-			addViolation(majorPath, "%q must match %s", kindDef.Major, identifierPattern.String())
+			addViolation(majorPath, "%q %s", kindDef.Major, identifierRule)
 		case kindDef.Major == ReservedMajor:
 			addViolation(majorPath, "%q is reserved for system attribute nodes", kindDef.Major)
 		}
@@ -136,7 +139,7 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 		case relationshipDef.Name == "":
 			addViolation(namePath, "name is required")
 		case !identifierPattern.MatchString(relationshipDef.Name):
-			addViolation(namePath, "%q must match %s", relationshipDef.Name, identifierPattern.String())
+			addViolation(namePath, "%q %s", relationshipDef.Name, identifierRule)
 		case relationshipDef.Name == ReservedRelationshipName:
 			addViolation(namePath, "%q is reserved for system attribute relationships", relationshipDef.Name)
 		}

@@ -27,7 +27,7 @@ var ruleFixtures = map[string]struct {
 	// kindDefs
 	"empty_kind_defs.json":    {path: "kindDefs", messageContains: "at least one kind definition is required"},
 	"missing_major.json":      {path: "kindDefs[1].major", messageContains: "major is required"},
-	"invalid_major_name.json": {path: "kindDefs[0].major", messageContains: `"lk-region" must match`},
+	"invalid_major_name.json": {path: "kindDefs[0].major", messageContains: `"lk-region" must start with a letter or underscore`},
 	"reserved_major.json":     {path: "kindDefs[1].major", messageContains: `"Dataset" is reserved`},
 	"duplicate_major.json":    {path: "kindDefs[1].major", messageContains: `duplicate Major "Region"; add its minors to kindDefs[0]`},
 	"missing_minors.json":     {path: "kindDefs[1].minors", messageContains: "at least one minor kind is required"},
@@ -41,7 +41,7 @@ var ruleFixtures = map[string]struct {
 
 	// relationshipDefs
 	"missing_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: "name is required"},
-	"invalid_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: `"lk-province" must match`},
+	"invalid_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: `"lk-province" must start with a letter or underscore`},
 	"reserved_relationship_name.json": {path: "relationshipDefs[1].name", messageContains: `"IS_ATTRIBUTE" is reserved`},
 	"duplicate_relationship_name.json": {
 		path:            "relationshipDefs[1].name",
