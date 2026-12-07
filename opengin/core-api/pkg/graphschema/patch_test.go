@@ -498,6 +498,10 @@ func TestCloneSchemaPreservesNilAndEmptySlices(t *testing.T) {
 	assert.Nil(t, cloneSchema(&Schema{}).KindDefs)
 }
 
+func TestCloneSchemaNil(t *testing.T) {
+	assert.Nil(t, cloneSchema(nil))
+}
+
 func TestApplyEmptyPatchKeepsEmptyRelationshipDefsAsArray(t *testing.T) {
 	base := &Schema{
 		KindDefs:         []KindDef{{Major: "Region", Minors: []string{"country"}}},

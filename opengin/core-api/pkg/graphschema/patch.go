@@ -322,8 +322,12 @@ func (p *patcher) checkEmptiedRelationships() {
 	}
 }
 
-// cloneSchema returns a deep copy of s, so patching never changes the caller's schema.
+// cloneSchema returns a deep copy of s, so patching never changes the caller's schema. A nil
+// schema is cloned as nil.
 func cloneSchema(s *Schema) *Schema {
+	if s == nil {
+		return nil
+	}
 	clone := &Schema{Description: s.Description}
 
 	// Keep nil and empty slices distinct, so the clone serializes exactly like the original
