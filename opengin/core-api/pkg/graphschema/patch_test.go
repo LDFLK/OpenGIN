@@ -95,7 +95,7 @@ func TestApplyPatches(t *testing.T) {
 		},
 		"one of several pairs is removed": {
 			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "located_in", From: "Organization/Government", To: "Region/country"},
+				{Name: "located_in", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}},
 			}}},
 			check: func(t *testing.T, result *Schema) {
 				assert.Equal(t, []Endpoint{{From: "Organization/Department", To: administrativeDistrict}},
@@ -126,7 +126,7 @@ func TestApplyPatches(t *testing.T) {
 		"the only pair can be replaced in the same patch": {
 			patch: Patch{
 				Remove: PatchRemovals{Endpoints: []EndpointRef{
-					{Name: "has_department", From: "Organization/Minister", To: "Organization/Department"},
+					{Name: "has_department", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
 				}},
 				Add: PatchAdditions{RelationshipDefs: []RelationshipDef{
 					{Name: "has_department", Endpoints: []Endpoint{{From: "Organization/Government", To: "Organization/Department"}}},
@@ -139,7 +139,7 @@ func TestApplyPatches(t *testing.T) {
 		},
 		"removing a relationship's pairs and the relationship together": {
 			patch: Patch{Remove: PatchRemovals{
-				Endpoints:     []EndpointRef{{Name: "has_department", From: "Organization/Minister", To: "Organization/Department"}},
+				Endpoints:     []EndpointRef{{Name: "has_department", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}}},
 				Relationships: []string{"has_department"},
 			}},
 			check: func(t *testing.T, result *Schema) {
@@ -158,7 +158,7 @@ func TestApplyPatches(t *testing.T) {
 				Remove: PatchRemovals{
 					Kinds:         []string{localGovernmentKind},
 					Relationships: []string{"local_government"},
-					Endpoints:     []EndpointRef{{Name: "located_in", From: "Organization/Government", To: "Region/country"}},
+					Endpoints:     []EndpointRef{{Name: "located_in", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}},
 				},
 			},
 			check: func(t *testing.T, result *Schema) {
@@ -189,14 +189,14 @@ func TestApplyViolations(t *testing.T) {
 		expected []Violation // Message is matched as a substring
 	}{
 		"removing a pair of an unknown relationship": {
-			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{{Name: "missing", From: "a/b", To: "c/d"}}}},
+			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{{Name: "missing", Endpoint: Endpoint{From: "a/b", To: "c/d"}}}}},
 			expected: []Violation{
 				{Path: "remove.endpoints[0]", Message: `unknown relationship "missing"`},
 			},
 		},
 		"removing a pair the relationship does not have": {
 			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "located_in", From: "Person/Citizen", To: "Region/country"},
+				{Name: "located_in", Endpoint: Endpoint{From: "Person/Citizen", To: "Region/country"}},
 			}}},
 			expected: []Violation{
 				{Path: "remove.endpoints[0]", Message: `relationship "located_in" has no pair Person/Citizen -> Region/country`},
@@ -232,7 +232,7 @@ func TestApplyViolations(t *testing.T) {
 		},
 		"removing the last pair of a relationship": {
 			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "has_department", From: "Organization/Minister", To: "Organization/Department"},
+				{Name: "has_department", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
 			}}},
 			expected: []Violation{
 				{Path: "remove.endpoints[0]", Message: `removes the last pair of relationship "has_department"; use remove.relationships instead`},
@@ -412,12 +412,12 @@ func TestApplyDoesNotModifyBase(t *testing.T) {
 			Remove: PatchRemovals{
 				Kinds:         []string{localGovernmentKind},
 				Relationships: []string{"local_government"},
-				Endpoints:     []EndpointRef{{Name: "located_in", From: "Organization/Government", To: "Region/country"}},
+				Endpoints:     []EndpointRef{{Name: "located_in", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}},
 			},
 		},
 		"rejected patch": {
 			Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "has_department", From: "Organization/Minister", To: "Organization/Department"},
+				{Name: "has_department", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
 			}},
 		},
 	}
@@ -475,7 +475,7 @@ func TestPatchJSON(t *testing.T) {
 	assert.Len(t, patch.Add.RelationshipDefs, 1)
 	assert.Equal(t, []string{localGovernmentKind}, patch.Remove.Kinds)
 	assert.Equal(t, []string{"local_government"}, patch.Remove.Relationships)
-	assert.Equal(t, EndpointRef{Name: "located_in", From: "Organization/Government", To: "Region/country"}, patch.Remove.Endpoints[0])
+	assert.Equal(t, EndpointRef{Name: "located_in", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}, patch.Remove.Endpoints[0])
 }
 
 func TestCloneSchemaPreservesNilAndEmptySlices(t *testing.T) {

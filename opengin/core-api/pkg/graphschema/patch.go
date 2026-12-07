@@ -11,6 +11,13 @@ import (
 
 // Patch is an atomic set of changes to a schema: everything in it is applied together, or the
 // patch is rejected as a whole.
+//
+// Additions and removals have different shapes on purpose. Add holds definitions, so it uses
+// the same shapes as the schema (KindDef, RelationshipDef) and blocks can be copied between a
+// schema and a patch. Remove holds references to existing items, so every removal list is flat:
+// kinds as "Major/Minor" strings, relationships by name, and endpoint pairs as {name, from, to}.
+// Each removal is one entry, so a problem with it is reported at a precise path such as
+// "remove.endpoints[2]".
 type Patch struct {
 	// BaseVersion is the schema version the patch was written against. Apply does not use it;
 	// the caller checks it against the latest stored version.
@@ -37,11 +44,11 @@ type PatchRemovals struct {
 	Endpoints     []EndpointRef `json:"endpoints,omitempty"`
 }
 
-// EndpointRef identifies one endpoint pair of a named relationship.
+// EndpointRef identifies one endpoint pair of a named relationship. Endpoint is embedded, so its
+// fields stay at the top level in JSON: {"name": ..., "from": ..., "to": ...}.
 type EndpointRef struct {
 	Name string `json:"name"`
-	From string `json:"from"`
-	To   string `json:"to"`
+	Endpoint
 }
 
 // Apply applies a patch to a copy of base and returns the resulting schema. The base schema is
@@ -138,7 +145,7 @@ func (p *patcher) removeEndpoints(refs []EndpointRef) {
 		}
 
 		relationshipDef := &p.schema.RelationshipDefs[i]
-		pair := Endpoint{From: ref.From, To: ref.To}
+		pair := ref.Endpoint
 		j := slices.Index(relationshipDef.Endpoints, pair)
 		if j < 0 {
 			p.addViolation(path, "relationship %q has no pair %s -> %s", ref.Name, ref.From, ref.To)
