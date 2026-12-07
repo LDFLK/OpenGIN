@@ -6,18 +6,11 @@ package graphschema
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"lk/datafoundation/core-api/pkg/systemkinds"
 )
-
-// ReservedMajor is the Major kind used for system attribute nodes. User schemas may not
-// declare it.
-const ReservedMajor = systemkinds.DatasetMajor
-
-// ReservedRelationshipName is the relationship used to link entities to their attribute nodes.
-// User schemas may not declare it.
-const ReservedRelationshipName = systemkinds.AttributeRelationship
 
 // identifierPattern restricts Major kinds and relationship names, which become Neo4j labels and
 // relationship types and are concatenated into Cypher queries.
@@ -84,8 +77,8 @@ func validateKindDefs(kindDefs []KindDef, addViolation violationFunc) declaredKi
 			addViolation(majorPath, "major is required")
 		case !identifierPattern.MatchString(kindDef.Major):
 			addViolation(majorPath, "%q %s", kindDef.Major, identifierRule)
-		case kindDef.Major == ReservedMajor:
-			addViolation(majorPath, "%q is reserved for system attribute nodes", kindDef.Major)
+		case slices.Contains(systemkinds.Majors(), kindDef.Major):
+			addViolation(majorPath, "%q is reserved for system use", kindDef.Major)
 		}
 
 		if kindDef.Major != "" {
@@ -140,8 +133,8 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 			addViolation(namePath, "name is required")
 		case !identifierPattern.MatchString(relationshipDef.Name):
 			addViolation(namePath, "%q %s", relationshipDef.Name, identifierRule)
-		case relationshipDef.Name == ReservedRelationshipName:
-			addViolation(namePath, "%q is reserved for system attribute relationships", relationshipDef.Name)
+		case slices.Contains(systemkinds.Relationships(), relationshipDef.Name):
+			addViolation(namePath, "%q is reserved for system use", relationshipDef.Name)
 		}
 
 		if relationshipDef.Name != "" {

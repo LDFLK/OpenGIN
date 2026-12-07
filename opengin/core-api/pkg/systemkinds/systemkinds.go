@@ -14,3 +14,16 @@ const DatasetMajor = "Dataset"
 // AttributeRelationship is the relationship the engine uses to link an entity to its
 // attribute nodes.
 const AttributeRelationship = "IS_ATTRIBUTE"
+
+// Majors returns every Major kind the system creates. User graph schemas may not declare them,
+// so a Major added here is reserved automatically. It returns a new slice on each call, so
+// callers cannot change the list.
+func Majors() []string {
+	return []string{DatasetMajor}
+}
+
+// Relationships returns every relationship name the system creates. User graph schemas may
+// not declare them. It returns a new slice on each call, so callers cannot change the list.
+func Relationships() []string {
+	return []string{AttributeRelationship}
+}
