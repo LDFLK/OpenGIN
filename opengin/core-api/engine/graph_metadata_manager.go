@@ -15,13 +15,14 @@ import (
 	neo4jrepository "lk/datafoundation/core-api/db/repository/neo4j"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
 	"lk/datafoundation/core-api/pkg/storageinference"
+	"lk/datafoundation/core-api/pkg/systemkinds"
 
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
 // DatasetType represents the major type for datasets
-const DatasetType = "Dataset"
+const DatasetType = systemkinds.DatasetMajor
 
 // DatasetMinorTypes represents the minor types for different storage types
 const (
@@ -32,7 +33,7 @@ const (
 )
 
 // IS_ATTRIBUTE relationship type
-const IS_ATTRIBUTE_RELATIONSHIP = "IS_ATTRIBUTE"
+const IS_ATTRIBUTE_RELATIONSHIP = systemkinds.AttributeRelationship
 
 // IS_ATTRIBUTE relationship direction
 const IS_ATTRIBUTE_RELATIONSHIP_DIRECTION = "OUTGOING"
@@ -155,7 +156,7 @@ func (g *GraphMetadataManager) createAttributeLookUpGraph(ctx context.Context, m
 	attributeNode := &pb.Entity{
 		Id: metadata.AttributeID,
 		Kind: &pb.Kind{
-			Major: "Dataset",
+			Major: DatasetType,
 			Minor: string(metadata.StorageType),
 		},
 		Name:          commons.CreateTimeBasedValue(metadata.Created.Format(time.RFC3339), "", metadata.AttributeName),

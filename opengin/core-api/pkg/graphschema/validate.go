@@ -7,15 +7,17 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"lk/datafoundation/core-api/pkg/systemkinds"
 )
 
-// ReservedMajor is the Major kind used for system attribute nodes (engine.DatasetType).
-// User schemas may not declare it.
-const ReservedMajor = "Dataset"
+// ReservedMajor is the Major kind used for system attribute nodes. User schemas may not
+// declare it.
+const ReservedMajor = systemkinds.DatasetMajor
 
-// ReservedRelationshipName is the relationship used to link entities to their attribute nodes
-// (engine.IS_ATTRIBUTE_RELATIONSHIP). User schemas may not declare it.
-const ReservedRelationshipName = "IS_ATTRIBUTE"
+// ReservedRelationshipName is the relationship used to link entities to their attribute nodes.
+// User schemas may not declare it.
+const ReservedRelationshipName = systemkinds.AttributeRelationship
 
 // identifierPattern restricts Major kinds and relationship names, which become Neo4j labels and
 // relationship types and are concatenated into Cypher queries.
