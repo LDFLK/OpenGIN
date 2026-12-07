@@ -53,7 +53,7 @@ jobs:
         # Verify databases are fresh and ready
         echo "🔍 Verifying database state..."
         echo "MongoDB collections:"
-        docker exec mongodb-choreo mongosh --eval "db.getMongo().getDBNames()" || echo "MongoDB not ready yet"
+        docker exec mongodb-choreo mongo --eval "db.getMongo().getDBNames()" || echo "MongoDB not ready yet"
         echo "Neo4j nodes:"
         docker exec neo4j-choreo cypher-shell -u neo4j -p neo4j123 "MATCH (n) RETURN count(n) as nodeCount" || echo "Neo4j not ready yet"
         echo "PostgreSQL tables:"
