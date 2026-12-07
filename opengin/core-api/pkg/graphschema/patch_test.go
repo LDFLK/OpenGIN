@@ -450,7 +450,7 @@ func TestApplyResultDoesNotShareMemoryWithPatch(t *testing.T) {
 	assert.Equal(t, "Place/City", result.AllowedPairs("located_in_city")[0].To)
 }
 
-func TestPatchJSON(t *testing.T) {
+func TestParsePatch(t *testing.T) {
 	body := `{
 		"baseVersion": 1,
 		"description": "Drop local government",
@@ -465,8 +465,8 @@ func TestPatchJSON(t *testing.T) {
 		}
 	}`
 
-	var patch Patch
-	if !assert.NoError(t, json.Unmarshal([]byte(body), &patch)) {
+	patch, err := ParsePatch([]byte(body))
+	if !assert.NoError(t, err) {
 		return
 	}
 	assert.Equal(t, 1, patch.BaseVersion)
@@ -476,6 +476,32 @@ func TestPatchJSON(t *testing.T) {
 	assert.Equal(t, []string{localGovernmentKind}, patch.Remove.Kinds)
 	assert.Equal(t, []string{"local_government"}, patch.Remove.Relationships)
 	assert.Equal(t, EndpointRef{Name: "located_in", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}, patch.Remove.Endpoints[0])
+}
+
+func TestParsePatchRejectsMalformedInput(t *testing.T) {
+	tests := []struct {
+		name           string
+		body           string
+		expectErrorMsg string
+	}{
+		{"unknown top-level key", `{"baseVersion": 1, "remvoe": {"kinds": ["Region/country"]}}`, `unknown field "remvoe"`},
+		{"unknown key in add", `{"add": {"kindDef": [{"major": "Region", "minors": ["x"]}]}}`, `unknown field "kindDef"`},
+		{"unknown key in remove", `{"remove": {"relationship": ["province"]}}`, `unknown field "relationship"`},
+		{"unknown key in endpoint ref", `{"remove": {"endpoints": [{"name": "province", "form": "Region/country", "to": "Region/x"}]}}`, `unknown field "form"`},
+		{"null", `null`, "document must be a JSON object, not null"},
+		{"empty", ``, "document is empty"},
+		{"trailing data", `{"baseVersion": 1} {}`, "unexpected data after the JSON object"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			patch, err := ParsePatch([]byte(tt.body))
+			assert.Nil(t, patch)
+			if assert.Error(t, err) {
+				assert.Contains(t, err.Error(), "invalid graph schema patch: ")
+				assert.Contains(t, err.Error(), tt.expectErrorMsg)
+			}
+		})
+	}
 }
 
 func TestCloneSchemaPreservesNilAndEmptySlices(t *testing.T) {
