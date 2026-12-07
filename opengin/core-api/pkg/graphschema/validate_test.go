@@ -83,7 +83,8 @@ func TestValidateRuleFixturesAreComplete(t *testing.T) {
 	for _, file := range files {
 		name := filepath.Base(file)
 		_, inRuleTable := ruleFixtures[name]
-		assert.True(t, inRuleTable || parseErrorFixtures[name], "fixture %s has no expected result", name)
+		_, inParseErrorTable := parseErrorFixtures[name]
+		assert.True(t, inRuleTable || inParseErrorTable, "fixture %s has no expected result", name)
 	}
 }
 

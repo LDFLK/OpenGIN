@@ -66,40 +66,31 @@ func TestParseFullSchema(t *testing.T) {
 }
 
 func TestParseRejectsUnknownFields(t *testing.T) {
-	tests := map[string]struct {
-		fixture      string // file in testdata; used when input is empty
-		input        string
-		unknownField string
-	}{
-		// A hierarchical loader document is not the graph schema format. Decoding stops at the
-		// first unknown key, so only "major" is ever reported; the keys after it are not checked.
-		"hierarchical loader document": {
-			input:        `{"major": "Region", "minor": "country", "file": "country.csv", "children": []}`,
-			unknownField: "major",
-		},
-		"unknown top-level key":      {fixture: "invalid/unknown_top_level_key.json", unknownField: "namespace"},
-		"category on a relationship": {fixture: "invalid/category_field.json", unknownField: "category"},
-		"cardinality on an endpoint": {fixture: "invalid/cardinality_field.json", unknownField: "cardinality"},
+	assertUnknownField := func(t *testing.T, src []byte, unknownField string) {
+		t.Helper()
+		schema, err := Parse(src)
+		assert.Nil(t, schema)
+		if assert.Error(t, err) {
+			assert.Contains(t, err.Error(), `unknown field "`+unknownField+`"`)
+		}
 	}
 
-	for name, tc := range tests {
-		t.Run(name, func(t *testing.T) {
-			src := []byte(tc.input)
-			if tc.input == "" {
-				src = readFixture(t, tc.fixture)
-			}
-			schema, err := Parse(src)
-			assert.Nil(t, schema)
-			if assert.Error(t, err) {
-				assert.Contains(t, err.Error(), `unknown field "`+tc.unknownField+`"`)
-			}
+	for fixture, unknownField := range parseErrorFixtures {
+		t.Run(fixture, func(t *testing.T) {
+			assertUnknownField(t, readFixture(t, filepath.Join("invalid", fixture)), unknownField)
 		})
 	}
+
+	// A hierarchical loader document is not the graph schema format. Decoding stops at the
+	// first unknown key, so only "major" is ever reported; the keys after it are not checked.
+	t.Run("hierarchical loader document", func(t *testing.T) {
+		assertUnknownField(t, []byte(`{"major": "Region", "minor": "country", "file": "country.csv", "children": []}`), "major")
+	})
 }
 
 // The remaining invalid fixtures break schema rules, not the document format, so they must
 // parse successfully and be left for Validate to reject.
-func TestParseAcceptsRuleViolationFixtures(t *testing.T) {
+func TestParseAcceptsRuleViolation(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("testdata", "invalid", "*.json"))
 	if !assert.NoError(t, err) || !assert.NotEmpty(t, files) {
 		return
@@ -107,7 +98,7 @@ func TestParseAcceptsRuleViolationFixtures(t *testing.T) {
 
 	for _, file := range files {
 		name := filepath.Base(file)
-		if parseErrorFixtures[name] {
+		if _, isParseError := parseErrorFixtures[name]; isParseError {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
