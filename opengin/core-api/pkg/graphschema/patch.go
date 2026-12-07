@@ -183,7 +183,11 @@ func (p *patcher) removeKinds(refs []string) {
 		}
 
 		i := p.findKindDef(major)
-		if i < 0 || slices.Index(p.schema.KindDefs[i].Minors, minor) < 0 {
+		j := -1
+		if i >= 0 {
+			j = slices.Index(p.schema.KindDefs[i].Minors, minor)
+		}
+		if j < 0 {
 			p.addViolation(path, "unknown kind %s", ref)
 			continue
 		}
@@ -196,7 +200,6 @@ func (p *patcher) removeKinds(refs []string) {
 		}
 
 		kindDef := &p.schema.KindDefs[i]
-		j := slices.Index(kindDef.Minors, minor)
 		kindDef.Minors = append(kindDef.Minors[:j], kindDef.Minors[j+1:]...)
 		if len(kindDef.Minors) == 0 {
 			p.schema.KindDefs = append(p.schema.KindDefs[:i], p.schema.KindDefs[i+1:]...)
