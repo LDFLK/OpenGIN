@@ -35,6 +35,10 @@ func parseFixture(t *testing.T, name string) *Schema {
 // parseErrorFixtures lists every fixture in testdata/invalid that Parse rejects (so it never
 // reaches Validate), with the unknown field it must report. TestParseRejectsUnknownFields reads
 // each listed file, so an entry whose file was renamed or deleted fails the test.
+//
+// Every other fixture in testdata/invalid must be listed in ruleFixtures, and
+// TestValidateRuleFixtures parses each of those, so a rule-violation fixture that Parse
+// rejects fails there.
 var parseErrorFixtures = map[string]string{
 	"unknown_top_level_key.json": "namespace",
 	"category_field.json":        "category",

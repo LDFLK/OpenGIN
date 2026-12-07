@@ -88,26 +88,6 @@ func TestParseRejectsUnknownFields(t *testing.T) {
 	})
 }
 
-// The remaining invalid fixtures break schema rules, not the document format, so they must
-// parse successfully and be left for Validate to reject.
-func TestParseAcceptsRuleViolation(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("testdata", "invalid", "*.json"))
-	if !assert.NoError(t, err) || !assert.NotEmpty(t, files) {
-		return
-	}
-
-	for _, file := range files {
-		name := filepath.Base(file)
-		if _, isParseError := parseErrorFixtures[name]; isParseError {
-			continue
-		}
-		t.Run(name, func(t *testing.T) {
-			_, err := Parse(readFixture(t, filepath.Join("invalid", name)))
-			assert.NoError(t, err)
-		})
-	}
-}
-
 func TestParseMissingFieldsAreLeftEmpty(t *testing.T) {
 	schema, err := Parse(readFixture(t, "invalid/missing_major.json"))
 	if !assert.NoError(t, err) {
@@ -156,6 +136,46 @@ func TestParseMalformedInput(t *testing.T) {
 		},
 		"trailing garbage": {
 			input:         `{"kindDefs": []} x`,
+			errorContains: "unexpected data after the JSON object",
+		},
+		"top-level string": {
+			input:         `"text"`,
+			errorContains: "cannot unmarshal string",
+		},
+		"top-level number": {
+			input:         `42`,
+			errorContains: "cannot unmarshal number",
+		},
+		"top-level boolean": {
+			input:         `true`,
+			errorContains: "cannot unmarshal bool",
+		},
+		"wrong top-level field type": {
+			input:         `{"kindDefs": {}}`,
+			errorContains: "cannot unmarshal object",
+		},
+		"UTF-8 byte order mark": {
+			input:         "\xef\xbb\xbf{\"kindDefs\": []}",
+			errorContains: "invalid character",
+		},
+		"trailing comma": {
+			input:         `{"kindDefs": [],}`,
+			errorContains: "invalid character '}'",
+		},
+		"comment": {
+			input:         "{\"kindDefs\": [] // comment\n}",
+			errorContains: "invalid character '/'",
+		},
+		"second JSON object without whitespace": {
+			input:         `{"kindDefs": []}{"kindDefs": []}`,
+			errorContains: "unexpected data after the JSON object",
+		},
+		"trailing null": {
+			input:         `{"kindDefs": []} null`,
+			errorContains: "unexpected data after the JSON object",
+		},
+		"stray closing bracket": {
+			input:         `{"kindDefs": []}]`,
 			errorContains: "unexpected data after the JSON object",
 		},
 	}
