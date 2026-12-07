@@ -143,8 +143,26 @@ func TestKindRefRoundTripMajorWithSlash(t *testing.T) {
 	assert.Equal(t, "b/c", minor)
 }
 
+// allowedPairsSchema is a small schema for the AllowedPairs tests, built in Go so the tests do
+// not depend on a fixture file and their expected pairs sit next to the data.
+func allowedPairsSchema() *Schema {
+	return &Schema{
+		KindDefs: []KindDef{
+			{Major: "Region", Minors: []string{"country", "province"}},
+			{Major: "Organization", Minors: []string{"Government", "Department"}},
+		},
+		RelationshipDefs: []RelationshipDef{
+			{Name: "province", Endpoints: []Endpoint{{From: "Region/country", To: "Region/province"}}},
+			{Name: "located_in", Endpoints: []Endpoint{
+				{From: "Organization/Department", To: "Region/province"},
+				{From: "Organization/Government", To: "Region/country"},
+			}},
+		},
+	}
+}
+
 func TestAllowedPairs(t *testing.T) {
-	schema := parseFixture(t, "lk_regions_government.json")
+	schema := allowedPairsSchema()
 
 	tests := map[string]struct {
 		name     string
@@ -153,13 +171,13 @@ func TestAllowedPairs(t *testing.T) {
 		"single pair": {
 			name: "province",
 			expected: []Endpoint{
-				{From: "Region/country", To: "Region/country-level-1+lk-province"},
+				{From: "Region/country", To: "Region/province"},
 			},
 		},
 		"several pairs for one name": {
 			name: "located_in",
 			expected: []Endpoint{
-				{From: "Organization/Department", To: "Region/country-level-2+lk-administrative-district"},
+				{From: "Organization/Department", To: "Region/province"},
 				{From: "Organization/Government", To: "Region/country"},
 			},
 		},
@@ -181,7 +199,7 @@ func TestAllowedPairs(t *testing.T) {
 }
 
 func TestAllowedPairsReturnsCopy(t *testing.T) {
-	schema := parseFixture(t, "lk_regions_government.json")
+	schema := allowedPairsSchema()
 
 	pairs := schema.AllowedPairs("located_in")
 	pairs[0] = Endpoint{From: "changed", To: "changed"}
