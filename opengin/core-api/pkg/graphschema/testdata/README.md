@@ -31,8 +31,8 @@ so the purpose of each file is recorded here.
 | `invalid/missing_major.json` | Violation at `kindDefs[1].major`: required. |
 | `invalid/missing_minors.json` | Violation at `kindDefs[1].minors`: required, non-empty. |
 | `invalid/missing_relationship_name.json` | Violation at `relationshipDefs[0].name`: required. |
-| `invalid/reserved_major.json` | Violation at `kindDefs[1].major`: "Dataset" is reserved for system use (listed in `systemkinds.Majors()`). |
-| `invalid/reserved_relationship_name.json` | Violation at `relationshipDefs[1].name`: "IS_ATTRIBUTE" is reserved for system use (listed in `systemkinds.Relationships()`). |
+| `invalid/reserved_major.json` | Violation at `kindDefs[1].major`: "Dataset" is reserved for system use (listed in `reserved.Majors()`). |
+| `invalid/reserved_relationship_name.json` | Violation at `relationshipDefs[1].name`: "IS_ATTRIBUTE" is reserved for system use (listed in `reserved.Relationships()`). |
 | `invalid/unknown_kind_reference.json` | Violation at `relationshipDefs[0].endpoints[0].to`: unknown kind Region/district. |
 | `invalid/unknown_top_level_key.json` | Parse error, unknown key "namespace". |
 | `invalid/wildcard_unknown_major.json` | Violation at `relationshipDefs[0].endpoints[0].from`: Organization/* used but Major "Organization" is not declared. |

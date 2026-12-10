@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"lk/datafoundation/core-api/pkg/systemkinds"
+	"lk/datafoundation/core-api/pkg/reserved"
 )
 
 // identifierPattern restricts Major kinds and relationship names, which become Neo4j labels and
@@ -77,7 +77,7 @@ func validateKindDefs(kindDefs []KindDef, addViolation violationFunc) declaredKi
 			addViolation(majorPath, "major is required")
 		case !identifierPattern.MatchString(kindDef.Major):
 			addViolation(majorPath, "%q %s", kindDef.Major, identifierRule)
-		case slices.Contains(systemkinds.Majors(), kindDef.Major):
+		case slices.Contains(reserved.Majors(), kindDef.Major):
 			addViolation(majorPath, "%q is reserved for system use", kindDef.Major)
 		}
 
@@ -133,7 +133,7 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 			addViolation(namePath, "name is required")
 		case !identifierPattern.MatchString(relationshipDef.Name):
 			addViolation(namePath, "%q %s", relationshipDef.Name, identifierRule)
-		case slices.Contains(systemkinds.Relationships(), relationshipDef.Name):
+		case slices.Contains(reserved.Relationships(), relationshipDef.Name):
 			addViolation(namePath, "%q is reserved for system use", relationshipDef.Name)
 		}
 

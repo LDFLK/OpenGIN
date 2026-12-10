@@ -14,15 +14,15 @@ import (
 	mongorepository "lk/datafoundation/core-api/db/repository/mongo"
 	neo4jrepository "lk/datafoundation/core-api/db/repository/neo4j"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
+	"lk/datafoundation/core-api/pkg/reserved"
 	"lk/datafoundation/core-api/pkg/storageinference"
-	"lk/datafoundation/core-api/pkg/systemkinds"
 
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
 // DatasetType represents the major type for datasets
-const DatasetType = systemkinds.DatasetMajor
+const DatasetType = reserved.DatasetMajor
 
 // DatasetMinorTypes represents the minor types for different storage types
 const (
@@ -33,7 +33,7 @@ const (
 )
 
 // IS_ATTRIBUTE relationship type
-const IS_ATTRIBUTE_RELATIONSHIP = systemkinds.AttributeRelationship
+const IS_ATTRIBUTE_RELATIONSHIP = reserved.AttributeRelationship
 
 // IS_ATTRIBUTE relationship direction
 const IS_ATTRIBUTE_RELATIONSHIP_DIRECTION = "OUTGOING"
