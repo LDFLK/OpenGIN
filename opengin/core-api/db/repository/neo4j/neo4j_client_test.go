@@ -1478,32 +1478,35 @@ func TestValidateGraphEntityCreation(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name  string
-		kind  *pb.Kind
-		valid bool
+		name     string
+		entityId string
+		kind     *pb.Kind
+		valid    bool
 	}{
-		{"major and minor", &pb.Kind{Major: "Region", Minor: "country-level-2"}, true},
-		{"minor with subtype", &pb.Kind{Major: "Region", Minor: "country-level-2+lk-electoral-district"}, true},
-		{"nil kind", nil, false},
-		{"empty major", &pb.Kind{Major: "", Minor: "country-level-2"}, false},
-		{"whitespace major", &pb.Kind{Major: "  ", Minor: "country-level-2"}, false},
-		{"empty minor", &pb.Kind{Major: "Region", Minor: ""}, false},
-		{"whitespace minor", &pb.Kind{Major: "Region", Minor: "   "}, false},
-		{"leading separator", &pb.Kind{Major: "Region", Minor: "+country-level-2"}, false},
-		{"trailing separator", &pb.Kind{Major: "Region", Minor: "country-level-2+"}, false},
-		{"doubled separator", &pb.Kind{Major: "Region", Minor: "country-level-2++lk-electoral-district"}, false},
-		{"whitespace segment", &pb.Kind{Major: "Region", Minor: "country-level-2+ "}, false},
+		{"empty id", "", &pb.Kind{Major: "Region", Minor: "country-level-2"}, false},
+		{"whitespace id", "                  ", &pb.Kind{Major: "Region", Minor: "country-level-2"}, false},
+		{"major and minor", "validate-entity", &pb.Kind{Major: "Region", Minor: "country-level-2"}, true},
+		{"minor with subtype", "validate-entity", &pb.Kind{Major: "Region", Minor: "country-level-2+lk-electoral-district"}, true},
+		{"nil kind", "validate-entity", nil, false},
+		{"empty major", "validate-entity", &pb.Kind{Major: "", Minor: "country-level-2"}, false},
+		{"whitespace major", "validate-entity", &pb.Kind{Major: "  ", Minor: "country-level-2"}, false},
+		{"empty minor", "validate-entity", &pb.Kind{Major: "Region", Minor: ""}, false},
+		{"whitespace minor", "validate-entity", &pb.Kind{Major: "Region", Minor: "   "}, false},
+		{"leading separator", "validate-entity", &pb.Kind{Major: "Region", Minor: "+country-level-2"}, false},
+		{"trailing separator", "validate-entity", &pb.Kind{Major: "Region", Minor: "country-level-2+"}, false},
+		{"doubled separator", "validate-entity", &pb.Kind{Major: "Region", Minor: "country-level-2++lk-electoral-district"}, false},
+		{"whitespace segment", "validate-entity", &pb.Kind{Major: "Region", Minor: "country-level-2+ "}, false},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			entity := &pb.Entity{
-				Id:      "validate-entity",
+				Id:      tc.entityId,
 				Kind:    tc.kind,
 				Name:    &pb.TimeBasedValue{StartTime: "2025-01-01T00:00:00Z", Value: name},
 				Created: "2025-01-01T00:00:00Z",
 			}
-			assert.Equal(t, tc.valid, validateGraphEntityCreation(entity) == nil, "Unexpected result for kind %v", tc.kind)
+			assert.Equal(t, tc.valid, validateGraphEntityCreation(entity) == nil, "Unexpected result for id=%q kind=%v", tc.entityId, tc.kind)
 		})
 	}
 }

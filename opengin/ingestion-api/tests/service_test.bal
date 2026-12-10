@@ -574,6 +574,53 @@ function testCreateEntityWithoutId() returns error? {
 }
 
 @test:Config {
+    groups: ["entity", "validation"]
+}
+function testCreateEntityWithInvalidId() returns error? {
+    // Initialize an HTTP client for the REST API with HTTP/2 support
+    http:ClientConfiguration httpConfig = {
+        httpVersion: "2.0"
+    };
+    http:Client restClient = check new (testIngestionServiceUrl, httpConfig);
+
+    // Test cases: empty id and whitespace-only id
+    map<string> invalidIds = {"empty id": "", "whitespace id": "                  "};
+
+    foreach var [label, invalidId] in invalidIds.entries() {
+        json payload = {
+            "id": invalidId,
+            "kind": {
+                "major": "Person",
+                "minor": "Employee"
+            },
+            "created": "2025-01-01T00:00:00Z",
+            "terminated": "",
+            "name": {
+                "startTime": "2025-01-01T00:00:00Z",
+                "endTime": "",
+                "value": "Invalid Id User"
+            },
+            "metadata": [],
+            "attributes": [],
+            "relationships": []
+        };
+
+        // Send request
+        http:Response|error response = restClient->post("/entities", payload);
+
+        if response is error {
+            test:assertFail("HTTP request failed for " + label + ": " + response.message());
+        }
+
+        http:Response httpResponse = <http:Response>response;
+        test:assertEquals(httpResponse.statusCode, 400, "Expected 400 Bad Request for " + label);
+        io:println("testCreateEntityWithInvalidId: correctly returned 400 for " + label);
+    }
+
+    return;
+}
+
+@test:Config {
     groups: ["entity", "relationship"]
 }
 function testEntityWithRelationship() returns error? {

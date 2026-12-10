@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"strings"
 
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
@@ -39,7 +40,7 @@ type Server struct {
 func (s *Server) CreateEntity(ctx context.Context, req *pb.Entity) (*pb.Entity, error) {
 	log.Printf("Creating Entity: %s", req.Id)
 
-	if req.Id == "" {
+	if strings.TrimSpace(req.Id) == "" {
 		log.Printf("[server.CreateEntity] Validation failed: entity Id cannot be empty")
 		return nil, status.Error(codes.InvalidArgument, "entity Id cannot be empty")
 	}
