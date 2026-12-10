@@ -1,0 +1,28 @@
+{
+  "kindDefs": [
+    {
+      "major": "Organization",
+      "minors": [
+        "Minister",
+        "Department"
+      ]
+    },
+    {
+      "major": "Person",
+      "minors": [
+        "*"
+      ]
+    }
+  ],
+  "relationshipDefs": [
+    {
+      "name": "WORKS_AT",
+      "endpoints": [
+        {
+          "from": "Person/*",
+          "to": "Organization/*"
+        }
+      ]
+    }
+  ]
+}

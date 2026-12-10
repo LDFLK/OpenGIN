@@ -1,0 +1,22 @@
+{
+  "kindDefs": [
+    {
+      "major": "lk-region",
+      "minors": [
+        "country",
+        "province"
+      ]
+    }
+  ],
+  "relationshipDefs": [
+    {
+      "name": "AS_PROVINCE",
+      "endpoints": [
+        {
+          "from": "lk-region/country",
+          "to": "lk-region/province"
+        }
+      ]
+    }
+  ]
+}
