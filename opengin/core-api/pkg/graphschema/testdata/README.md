@@ -25,6 +25,8 @@ so the purpose of each file is recorded here.
 | `invalid/empty_minor.json` | Violation at `kindDefs[0].minors[1]`: empty minor kind. |
 | `invalid/invalid_major_name.json` | Violation at `kindDefs[0].major`: "lk-region" is not a safe Neo4j label. |
 | `invalid/invalid_relationship_name.json` | Violation at `relationshipDefs[0].name`: "lk-province" is not a safe Neo4j relationship type. |
+| `invalid/long_major_name.json` | Violation at `kindDefs[0].major`: Major is 65 characters; the limit is 64. |
+| `invalid/long_relationship_name.json` | Violation at `relationshipDefs[0].name`: name is 65 characters; the limit is 64. |
 | `invalid/malformed_kind_reference.json` | Violation at `relationshipDefs[0].endpoints[0].to`: "Region" is not in Major/Minor form. |
 | `invalid/minor_with_slash.json` | Violation at `kindDefs[0].minors[1]`: minor kind contains "/". |
 | `invalid/minor_empty_segment.json` | Violation at `kindDefs[0].minors[1]`: "country-level-1+" has an empty "+" segment. Reported once, not again for the endpoint that uses it. |

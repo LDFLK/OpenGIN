@@ -16,6 +16,12 @@ import (
 // relationship types and are concatenated into Cypher queries.
 var identifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// maxIdentifierLength caps Major kinds and relationship names. Neo4j itself allows much longer
+// names; the cap rejects names that are clearly mistakes before they become permanent labels
+// and keeps the Cypher built from them small. identifierPattern allows only ASCII, so the
+// byte length equals the character count.
+const maxIdentifierLength = 64
+
 // identifierRule describes identifierPattern in plain words for error messages. Keep the two
 // in sync.
 const identifierRule = "must start with a letter or underscore and contain only letters, digits and underscores"
@@ -77,6 +83,8 @@ func validateKindDefs(kindDefs []KindDef, addViolation violationFunc) declaredKi
 			addViolation(majorPath, "major is required")
 		case !identifierPattern.MatchString(kindDef.Major):
 			addViolation(majorPath, "%q %s", kindDef.Major, identifierRule)
+		case len(kindDef.Major) > maxIdentifierLength:
+			addViolation(majorPath, "%q is %d characters long; the limit is %d", kindDef.Major, len(kindDef.Major), maxIdentifierLength)
 		case slices.Contains(reserved.Majors(), kindDef.Major):
 			addViolation(majorPath, "%q is reserved for system use", kindDef.Major)
 		}
@@ -133,6 +141,9 @@ func validateRelationshipDefs(relationshipDefs []RelationshipDef, declared decla
 			addViolation(namePath, "name is required")
 		case !identifierPattern.MatchString(relationshipDef.Name):
 			addViolation(namePath, "%q %s", relationshipDef.Name, identifierRule)
+		case len(relationshipDef.Name) > maxIdentifierLength:
+			addViolation(namePath, "%q is %d characters long; the limit is %d",
+				relationshipDef.Name, len(relationshipDef.Name), maxIdentifierLength)
 		case slices.Contains(reserved.Relationships(), relationshipDef.Name):
 			addViolation(namePath, "%q is reserved for system use", relationshipDef.Name)
 		}

@@ -1,0 +1,22 @@
+{
+  "kindDefs": [
+    {
+      "major": "AdministrativeRegionOfTheDemocraticSocialistRepublicOfSriLanka_XY",
+      "minors": [
+        "country",
+        "province"
+      ]
+    }
+  ],
+  "relationshipDefs": [
+    {
+      "name": "AS_PROVINCE",
+      "endpoints": [
+        {
+          "from": "AdministrativeRegionOfTheDemocraticSocialistRepublicOfSriLanka_XY/country",
+          "to": "AdministrativeRegionOfTheDemocraticSocialistRepublicOfSriLanka_XY/province"
+        }
+      ]
+    }
+  ]
+}

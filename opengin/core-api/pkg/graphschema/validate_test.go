@@ -5,6 +5,7 @@ package graphschema
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,6 +29,7 @@ var ruleFixtures = map[string]struct {
 	"empty_kind_defs.json":    {path: "kindDefs", messageContains: "at least one kind definition is required"},
 	"missing_major.json":      {path: "kindDefs[1].major", messageContains: "major is required"},
 	"invalid_major_name.json": {path: "kindDefs[0].major", messageContains: `"lk-region" must start with a letter or underscore`},
+	"long_major_name.json":    {path: "kindDefs[0].major", messageContains: "is 65 characters long; the limit is 64"},
 	"reserved_major.json":     {path: "kindDefs[1].major", messageContains: `"Dataset" is reserved for system use`},
 	"duplicate_major.json":    {path: "kindDefs[1].major", messageContains: `duplicate Major "Region"; add its minors to kindDefs[0]`},
 	"missing_minors.json":     {path: "kindDefs[1].minors", messageContains: "at least one minor kind is required"},
@@ -42,6 +44,7 @@ var ruleFixtures = map[string]struct {
 	// relationshipDefs
 	"missing_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: "name is required"},
 	"invalid_relationship_name.json":  {path: "relationshipDefs[0].name", messageContains: `"lk-province" must start with a letter or underscore`},
+	"long_relationship_name.json":     {path: "relationshipDefs[0].name", messageContains: "is 65 characters long; the limit is 64"},
 	"reserved_relationship_name.json": {path: "relationshipDefs[1].name", messageContains: `"IS_ATTRIBUTE" is reserved for system use`},
 	"duplicate_relationship_name.json": {
 		path:            "relationshipDefs[1].name",
@@ -199,6 +202,18 @@ func TestValidateKindReferences(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValidateAllowsIdentifiersAtLengthLimit(t *testing.T) {
+	major := strings.Repeat("R", maxIdentifierLength)
+	name := strings.Repeat("L", maxIdentifierLength)
+	schema := &Schema{
+		KindDefs: []KindDef{{Major: major, Minors: []string{"country"}}},
+		RelationshipDefs: []RelationshipDef{
+			{Name: name, Endpoints: []Endpoint{{From: major + "/country", To: major + "/country"}}},
+		},
+	}
+	assert.Empty(t, Validate(schema))
 }
 
 func TestValidateAllowsSchemaWithoutRelationships(t *testing.T) {
