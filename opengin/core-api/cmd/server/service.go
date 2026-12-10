@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"strings"
 
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
@@ -19,7 +20,9 @@ import (
 	engine "lk/datafoundation/core-api/engine"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -36,6 +39,11 @@ type Server struct {
 // CreateEntity handles entity creation with relationships, metadata and attributes
 func (s *Server) CreateEntity(ctx context.Context, req *pb.Entity) (*pb.Entity, error) {
 	log.Printf("Creating Entity: %s", req.Id)
+
+	if strings.TrimSpace(req.Id) == "" {
+		log.Printf("[server.CreateEntity] Validation failed: entity Id cannot be empty")
+		return nil, status.Error(codes.InvalidArgument, "entity Id cannot be empty")
+	}
 
 	// Validate required fields for Neo4j entity creation
 	success, err := s.neo4jRepo.HandleGraphEntityCreation(ctx, req)

@@ -1508,6 +1508,33 @@ func TestValidateGraphEntityCreation(t *testing.T) {
 	}
 }
 
+func TestValidateGraphEntityCreationWithInvalidId(t *testing.T) {
+	name, err := anypb.New(&wrapperspb.StringValue{Value: "Colombo"})
+	if err != nil {
+		t.Fatalf("Failed to pack name: %v", err)
+	}
+
+	testCases := []struct {
+		name     string
+		entityId string
+	}{
+		{"empty id", ""},
+		{"whitespace id", "                  "},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			entity := &pb.Entity{
+				Id:      tc.entityId,
+				Kind:    &pb.Kind{Major: "Region", Minor: "country-level-2"},
+				Name:    &pb.TimeBasedValue{StartTime: "2025-01-01T00:00:00Z", Value: name},
+				Created: "2025-01-01T00:00:00Z",
+			}
+			assert.Error(t, validateGraphEntityCreation(entity), "Expected error for id=%q", tc.entityId)
+		})
+	}
+}
+
 func TestInvalidMinorKindIsRejected(t *testing.T) {
 	ctx := context.Background()
 
