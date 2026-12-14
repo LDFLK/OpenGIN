@@ -121,7 +121,7 @@ func TestReadLatestGraphSchemaReturnsHighestVersionAndKeepsHistory(t *testing.T)
 		Version: 1, Change: GraphSchemaChangeReplace, Schema: first,
 	}))
 	assert.NoError(t, repo.InsertGraphSchema(testCtx, &GraphSchemaVersion{
-		Version: 2, Change: GraphSchemaChangePatch, Source: `{"baseVersion": 1}`, Schema: second,
+		Version: 2, Change: GraphSchemaChangePatch, Source: `{"description": "second"}`, Schema: second,
 	}))
 
 	latest, err := repo.ReadLatestGraphSchema(testCtx)

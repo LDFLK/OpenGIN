@@ -452,7 +452,6 @@ func TestApplyResultDoesNotShareMemoryWithPatch(t *testing.T) {
 
 func TestParsePatch(t *testing.T) {
 	body := `{
-		"baseVersion": 1,
 		"description": "Drop local government",
 		"add": {
 			"kindDefs": [{ "major": "Region", "minors": ["country-level-1+lk-western-province-special"] }],
@@ -469,7 +468,6 @@ func TestParsePatch(t *testing.T) {
 	if !assert.NoError(t, err) {
 		return
 	}
-	assert.Equal(t, 1, patch.BaseVersion)
 	assert.Equal(t, "Drop local government", patch.Description)
 	assert.Len(t, patch.Add.KindDefs, 1)
 	assert.Len(t, patch.Add.RelationshipDefs, 1)
@@ -484,13 +482,14 @@ func TestParsePatchRejectsMalformedInput(t *testing.T) {
 		body           string
 		expectErrorMsg string
 	}{
-		{"unknown top-level key", `{"baseVersion": 1, "remvoe": {"kinds": ["Region/country"]}}`, `unknown field "remvoe"`},
+		{"unknown top-level key", `{"description": "x", "remvoe": {"kinds": ["Region/country"]}}`, `unknown field "remvoe"`},
+		{"baseVersion is not a patch field", `{"baseVersion": 1}`, `unknown field "baseVersion"`},
 		{"unknown key in add", `{"add": {"kindDef": [{"major": "Region", "minors": ["x"]}]}}`, `unknown field "kindDef"`},
 		{"unknown key in remove", `{"remove": {"relationship": ["province"]}}`, `unknown field "relationship"`},
 		{"unknown key in endpoint ref", `{"remove": {"endpoints": [{"name": "province", "form": "Region/country", "to": "Region/x"}]}}`, `unknown field "form"`},
 		{"null", `null`, "document must be a JSON object, not null"},
 		{"empty", ``, "document is empty"},
-		{"trailing data", `{"baseVersion": 1} {}`, "unexpected data after the JSON object"},
+		{"trailing data", `{"description": "x"} {}`, "unexpected data after the JSON object"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

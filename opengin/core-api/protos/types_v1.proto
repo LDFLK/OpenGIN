@@ -54,6 +54,11 @@ service COREService {
     rpc ReadEntities(ReadEntityRequest) returns (EntityList);
     rpc UpdateEntity(UpdateEntityRequest) returns (Entity);
     rpc DeleteEntity(EntityId) returns (Empty);
+
+    // Graph schema operations
+    rpc ReplaceGraphSchema(ReplaceGraphSchemaRequest) returns (GraphSchema);
+    rpc PatchGraphSchema(PatchGraphSchemaRequest) returns (GraphSchema);
+    rpc ReadGraphSchema(Empty) returns (GraphSchema); // Returns the latest version
 }
 
 // Request message for reading an entity
@@ -80,4 +85,87 @@ message Empty {}
 // EntityList represents a list of entities
 message EntityList {
     repeated Entity entities = 1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Graph schema
+//
+// The graph schema declares which entity kinds exist and which relationships may connect them.
+// Every message here is prefixed with GraphSchema to keep it apart from the similar-looking entity
+// messages above (Kind, Relationship).
+// ---------------------------------------------------------------------------------------------
+
+// GraphSchemaKindDef declares, in the graph schema, a Major kind and the Minor kinds allowed under it.
+// Not to be confused with Kind, which is the kind (one Major and one Minor) of a single entity.
+message GraphSchemaKindDef {
+    string major = 1;
+    repeated string minors = 2;
+}
+
+// GraphSchemaEndpoint is one allowed (from, to) kind pair of a schema relationship. "from" is the
+// entity that holds the relationship and "to" is its related entity.
+message GraphSchemaEndpoint {
+    Kind from = 1;
+    Kind to = 2;
+}
+
+// GraphSchemaRelationshipDef declares, in the graph schema, a relationship name and every kind pair
+// it may connect. Not to be confused with Relationship, which is an actual relationship of an entity.
+message GraphSchemaRelationshipDef {
+    string name = 1;
+    repeated GraphSchemaEndpoint endpoints = 2;
+}
+
+// GraphSchema is one stored version of the graph schema: the complete schema plus version metadata.
+message GraphSchema {
+    int32 version = 1; // Starts at 1 and increases by 1 with every change
+    string description = 2;
+    string source = 3; // What the client sent: the schema document (replace) or the patch body (patch)
+    repeated GraphSchemaKindDef kindDefs = 4;
+    repeated GraphSchemaRelationshipDef relationshipDefs = 5;
+    string change = 6; // "replace" or "patch"
+    string createdAt = 7; // RFC 3339 timestamp
+}
+
+// ReplaceGraphSchemaRequest creates the schema, or replaces the whole of the latest one, with the one
+// given (PUT).
+message ReplaceGraphSchemaRequest {
+    string description = 1;
+    repeated GraphSchemaKindDef kindDefs = 2;
+    repeated GraphSchemaRelationshipDef relationshipDefs = 3;
+    string source = 4; // The raw request body, stored for audit
+}
+
+// GraphSchemaAdditions is what a patch adds. Existing Majors and relationship names are merged into.
+message GraphSchemaAdditions {
+    repeated GraphSchemaKindDef kindDefs = 1;
+    repeated GraphSchemaRelationshipDef relationshipDefs = 2;
+}
+
+// GraphSchemaEndpointRef identifies one endpoint pair of a named schema relationship, for removal.
+message GraphSchemaEndpointRef {
+    string name = 1;
+    Kind from = 2;
+    Kind to = 3;
+}
+
+// GraphSchemaRemovals is what a patch removes. Unlike additions, which hold definitions, every
+// removal is a flat reference to one existing item: a kind, a whole relationship by name, or one
+// endpoint pair of a relationship.
+message GraphSchemaRemovals {
+    repeated Kind kinds = 1;
+    repeated string relationships = 2; // Removes whole relationships, with all their pairs
+    // Removes single pairs; the relationship keeps its other pairs. To remove a whole
+    // relationship, use relationships.
+    repeated GraphSchemaEndpointRef endpoints = 3;
+}
+
+// PatchGraphSchemaRequest applies an atomic set of changes to the latest schema (PATCH).
+message PatchGraphSchemaRequest {
+    // A non-empty description replaces the schema's description; an empty one leaves it unchanged
+    // (clear it with ReplaceGraphSchema).
+    string description = 1;
+    GraphSchemaAdditions add = 2;
+    GraphSchemaRemovals remove = 3;
+    string source = 4; // The raw request body, stored for audit
 }
