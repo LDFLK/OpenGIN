@@ -142,22 +142,16 @@ message GraphSchemaAdditions {
     repeated GraphSchemaRelationshipDef relationshipDefs = 2;
 }
 
-// GraphSchemaEndpointRef identifies one endpoint pair of a named schema relationship, for removal.
-message GraphSchemaEndpointRef {
-    string name = 1;
-    Kind from = 2;
-    Kind to = 3;
-}
-
-// GraphSchemaRemovals is what a patch removes. Unlike additions, which hold definitions, every
-// removal is a flat reference to one existing item: a kind, a whole relationship by name, or one
-// endpoint pair of a relationship.
+// GraphSchemaRemovals is what a patch removes, in the same shapes as GraphSchemaAdditions, plus
+// relationships for removing a whole relationship by name.
 message GraphSchemaRemovals {
-    repeated Kind kinds = 1;
-    repeated string relationships = 2; // Removes whole relationships, with all their pairs
-    // Removes single pairs; the relationship keeps its other pairs. To remove a whole
+    // Removes the listed minors from existing Majors; each entry must list at least one. A Major
+    // left with no minors is removed.
+    repeated GraphSchemaKindDef kindDefs = 1;
+    // Removes only the listed pairs; each entry must list at least one. To remove a whole
     // relationship, use relationships.
-    repeated GraphSchemaEndpointRef endpoints = 3;
+    repeated GraphSchemaRelationshipDef relationshipDefs = 2;
+    repeated string relationships = 3; // Removes whole relationships, with all their pairs
 }
 
 // PatchGraphSchemaRequest applies an atomic set of changes to the latest schema (PATCH).
