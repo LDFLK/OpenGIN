@@ -1437,40 +1437,6 @@ func TestFilterEntitiesByMinorKindSubtype(t *testing.T) {
 	})
 }
 
-func TestValidateMinorKind(t *testing.T) {
-	testCases := []struct {
-		name    string
-		minor   string
-		wantErr bool
-	}{
-		{"empty is valid", "", false},
-		{"single segment", "country-level-2", false},
-		{"two segments", "country-level-2+lk-electoral-district", false},
-		{"three segments", "country-level-2+lk-electoral-district+ward", false},
-		{"hyphens are not separators", "country-level-2-lk", false},
-		{"only separator", "+", true},
-		{"leading separator", "+country-level-2", true},
-		{"trailing separator", "country-level-2+", true},
-		{"doubled separator", "country-level-2++lk-electoral-district", true},
-		{"only separators", "++", true},
-		{"only spaces", "   ", true},
-		{"only a tab", "\t", true},
-		{"whitespace trailing segment", "country-level-2+ ", true},
-		{"whitespace middle segment", "country-level-2+  +ward", true},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := validateMinorKind(tc.minor)
-			if tc.wantErr {
-				assert.ErrorContains(t, err, "segments must be non-empty", "Expected error for minor kind %q", tc.minor)
-			} else {
-				assert.NoError(t, err, "Expected no error for minor kind %q", tc.minor)
-			}
-		})
-	}
-}
-
 func TestValidateGraphEntityCreation(t *testing.T) {
 	name, err := anypb.New(&wrapperspb.StringValue{Value: "Colombo"})
 	if err != nil {

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
+	"lk/datafoundation/core-api/pkg/graphschema"
 	"log"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/neo4j/neo4j-go-driver/v5/neo4j"
@@ -59,23 +59,6 @@ func (r *Neo4jRepository) getSession(ctx context.Context) neo4j.SessionWithConte
 	})
 }
 
-// validateMinorKind rejects a minor kind whose '+' segments are empty or only whitespace.
-// An empty string is valid: create stores no subtype, and filter means any minor kind.
-// A leading, trailing, or doubled '+' leaves an empty segment, and a whitespace-only
-// value or segment is just as blank. Those values are rejected so a filter prefix
-// cannot be widened by a malformed minor kind.
-func validateMinorKind(minor string) error {
-	if minor == "" {
-		return nil
-	}
-	for _, segment := range strings.Split(minor, "+") {
-		if strings.TrimSpace(segment) == "" {
-			return fmt.Errorf("invalid minor kind %q: segments must be non-empty", minor)
-		}
-	}
-	return nil
-}
-
 // CreateGraphEntity checks if an entity exists and creates it if it doesn't
 func (r *Neo4jRepository) CreateGraphEntity(ctx context.Context, kind *pb.Kind, entityMap map[string]interface{}) (map[string]interface{}, error) {
 	// Validate the kind parameter
@@ -86,7 +69,7 @@ func (r *Neo4jRepository) CreateGraphEntity(ctx context.Context, kind *pb.Kind, 
 		log.Printf("[neo4j_client.CreateGraphEntity] Kind.Major: %v", kind.Major)
 	}
 
-	if err := validateMinorKind(kind.Minor); err != nil {
+	if err := graphschema.ValidateMinorKind(kind.Minor); err != nil {
 		log.Printf("[neo4j_client.CreateGraphEntity] %v", err)
 		return nil, fmt.Errorf("[neo4j_client.CreateGraphEntity] %w", err)
 	}
@@ -891,7 +874,7 @@ func (r *Neo4jRepository) FilterEntities(ctx context.Context, kind *pb.Kind, fil
 		// "country-level-2" matches "country-level-2+lk-electoral-district"
 		// and does not match "country-level-20".
 		if kind.Minor != "" {
-			if err := validateMinorKind(kind.Minor); err != nil {
+			if err := graphschema.ValidateMinorKind(kind.Minor); err != nil {
 				log.Printf("[neo4j_client.FilterEntities] %v", err)
 				return nil, fmt.Errorf("[neo4j_client.FilterEntities] %w", err)
 			}

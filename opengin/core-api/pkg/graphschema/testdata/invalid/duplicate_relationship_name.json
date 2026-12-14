@@ -1,0 +1,38 @@
+{
+  "kindDefs": [
+    {
+      "major": "Region",
+      "minors": [
+        "country",
+        "district"
+      ]
+    },
+    {
+      "major": "Organization",
+      "minors": [
+        "Government",
+        "Department"
+      ]
+    }
+  ],
+  "relationshipDefs": [
+    {
+      "name": "LOCATED_IN",
+      "endpoints": [
+        {
+          "from": "Organization/Department",
+          "to": "Region/district"
+        }
+      ]
+    },
+    {
+      "name": "LOCATED_IN",
+      "endpoints": [
+        {
+          "from": "Organization/Government",
+          "to": "Region/country"
+        }
+      ]
+    }
+  ]
+}
