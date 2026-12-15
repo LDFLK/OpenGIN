@@ -611,17 +611,13 @@ func main() {
 	defer neo4jRepo.Close(ctx)
 
 	// Create PostgreSQL repository
-	postgresRepo, err := postgres.NewPostgresRepository(*postgresConfig)
+	initCtx, initCancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer initCancel()
+	postgresRepo, err := postgres.NewPostgresRepository(initCtx, *postgresConfig)
 	if err != nil {
 		log.Fatalf("[service.main] Failed to create PostgreSQL repository: %v", err)
 	}
 	defer postgresRepo.Close()
-
-	initCtx, initCancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer initCancel()
-	if err := postgresRepo.InitializeTables(initCtx); err != nil {
-		log.Fatalf("[service.main] Failed to initialize PostgreSQL tables: %v", err)
-	}
 
 	attributeProcessor, err := engine.NewEntityAttributeProcessor(engine.ProcessorDependencies{
 		PostgresRepo: postgresRepo,

@@ -31,15 +31,15 @@ type PostgresRepository struct {
 }
 
 // NewPostgresRepository creates a new PostgreSQL repository
-func NewPostgresRepository(cfg Config) (*PostgresRepository, error) {
+func NewPostgresRepository(ctx context.Context, cfg Config) (*PostgresRepository, error) {
 	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode)
 
-	return NewPostgresRepositoryFromDSN(dsn)
+	return NewPostgresRepositoryFromDSN(ctx, dsn)
 }
 
 // NewPostgresRepositoryFromDSN creates a new PostgreSQL repository from a connection string
-func NewPostgresRepositoryFromDSN(dsn string) (*PostgresRepository, error) {
+func NewPostgresRepositoryFromDSN(ctx context.Context, dsn string) (*PostgresRepository, error) {
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("error opening database: %v", err)
@@ -55,7 +55,12 @@ func NewPostgresRepositoryFromDSN(dsn string) (*PostgresRepository, error) {
 		return nil, fmt.Errorf("error connecting to the database: %v", err)
 	}
 
-	return &PostgresRepository{db: db}, nil
+	repo := &PostgresRepository{db: db}
+	if err := repo.InitializeTables(ctx); err != nil {
+		return nil, fmt.Errorf("error initializing tables: %v", err)
+	}
+
+	return repo, nil
 }
 
 // Close closes the database connection

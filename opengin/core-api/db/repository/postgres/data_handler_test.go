@@ -29,17 +29,13 @@ func setupTestDB(t *testing.T) *PostgresRepository {
 		os.Getenv("POSTGRES_DB"),
 		os.Getenv("POSTGRES_SSL_MODE"))
 
-	repo, err := NewPostgresRepositoryFromDSN(dbURI)
+	repo, err := NewPostgresRepositoryFromDSN(context.Background(), dbURI)
 	assert.NoError(t, err, "Failed to create repository")
 
 	// Check if repo is nil to avoid panic
 	if repo == nil {
 		t.Fatal("Repository is nil after successful creation")
 	}
-
-	// Initialize tables
-	err = repo.InitializeTables(context.Background())
-	assert.NoError(t, err)
 
 	// Clean up test tables after test and close repository
 	t.Cleanup(func() {
