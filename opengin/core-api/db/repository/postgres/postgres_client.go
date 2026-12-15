@@ -52,11 +52,13 @@ func NewPostgresRepositoryFromDSN(ctx context.Context, dsn string) (*PostgresRep
 
 	// Test the connection
 	if err := db.Ping(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("error connecting to the database: %v", err)
 	}
 
 	repo := &PostgresRepository{db: db}
 	if err := repo.InitializeTables(ctx); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("error initializing tables: %v", err)
 	}
 
