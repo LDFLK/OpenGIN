@@ -1520,6 +1520,9 @@ func TestValidateGraphEntityCreationWithInvalidId(t *testing.T) {
 	}{
 		{"empty id", ""},
 		{"whitespace id", "                  "},
+		{"leading space", " valid-id"},
+		{"trailing space", "valid-id "},
+		{"leading and trailing spaces", "  valid-id  "},
 	}
 
 	for _, tc := range testCases {

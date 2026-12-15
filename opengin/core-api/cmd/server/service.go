@@ -40,7 +40,10 @@ type Server struct {
 func (s *Server) CreateEntity(ctx context.Context, req *pb.Entity) (*pb.Entity, error) {
 	log.Printf("Creating Entity: %s", req.Id)
 
-	req.Id = strings.TrimSpace(req.Id)
+	if req.Id != strings.TrimSpace(req.Id) {
+		log.Printf("[server.CreateEntity] Validation failed: entity Id has leading or trailing spaces")
+		return nil, status.Error(codes.InvalidArgument, "entity Id must not have leading or trailing spaces")
+	}
 	if req.Id == "" {
 		log.Printf("[server.CreateEntity] Validation failed: entity Id cannot be empty")
 		return nil, status.Error(codes.InvalidArgument, "entity Id cannot be empty")
