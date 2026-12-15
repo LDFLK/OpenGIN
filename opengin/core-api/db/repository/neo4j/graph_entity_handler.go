@@ -187,7 +187,8 @@ func (repo *Neo4jRepository) GetFilteredRelationships(ctx context.Context, entit
 // It returns an error describing the first problem found, or nil if the entity is valid.
 func validateGraphEntityCreation(entity *pb.Entity) error {
 	// Check if Id is present and non-blank
-	if strings.TrimSpace(entity.Id) == "" {
+	entity.Id = strings.TrimSpace(entity.Id)
+	if entity.Id == "" {
 		return fmt.Errorf("missing required fields for Neo4j entity creation: missing or empty Id")
 	}
 
