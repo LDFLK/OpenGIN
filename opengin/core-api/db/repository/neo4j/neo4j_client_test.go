@@ -1515,14 +1515,15 @@ func TestValidateGraphEntityCreationWithInvalidId(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name     string
-		entityId string
+		name        string
+		entityId    string
+		expectedErr string
 	}{
-		{"empty id", ""},
-		{"whitespace id", "                  "},
-		{"leading space", " valid-id"},
-		{"trailing space", "valid-id "},
-		{"leading and trailing spaces", "  valid-id  "},
+		{"empty id", "", "missing or empty Id"},
+		{"whitespace id", "                  ", "missing or empty Id"},
+		{"leading space", " valid-id", "leading or trailing spaces"},
+		{"trailing space", "valid-id ", "leading or trailing spaces"},
+		{"leading and trailing spaces", "  valid-id  ", "leading or trailing spaces"},
 	}
 
 	for _, tc := range testCases {
@@ -1533,7 +1534,7 @@ func TestValidateGraphEntityCreationWithInvalidId(t *testing.T) {
 				Name:    &pb.TimeBasedValue{StartTime: "2025-01-01T00:00:00Z", Value: name},
 				Created: "2025-01-01T00:00:00Z",
 			}
-			assert.Error(t, validateGraphEntityCreation(entity), "Expected error for id=%q", tc.entityId)
+			assert.ErrorContains(t, validateGraphEntityCreation(entity), tc.expectedErr, "Expected error for id=%q", tc.entityId)
 		})
 	}
 }
