@@ -133,7 +133,7 @@ service / on ep0 {
         io:println("[CreateEntity] jsonPayload: ", jsonPayload);
         Entity payload = check convertJsonToEntity(jsonPayload);
 
-        if payload.id == "" {
+        if payload.id.trim() == "" {
             log:printError("[CreateEntity] Validation failed: entity Id cannot be empty");
             return <http:BadRequest>{body: "entity Id cannot be empty"};
         }
