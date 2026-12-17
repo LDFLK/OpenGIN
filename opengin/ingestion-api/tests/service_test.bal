@@ -533,7 +533,9 @@ function testCreateMinimalGraphEntityViaRest() returns error? {
     return;
 }
 
-@test:Config {}
+@test:Config {
+    groups: ["entity", "validation"]
+}
 function testCreateEntityWithoutId() returns error? {
     // Initialize an HTTP client for the REST API with HTTP/2 support
     http:ClientConfiguration httpConfig = {
@@ -584,7 +586,7 @@ function testCreateEntityWithInvalidId() returns error? {
     http:Client restClient = check new (testIngestionServiceUrl, httpConfig);
 
     // Test cases: empty id and whitespace-only id
-    map<string> invalidIds = {"empty id": "", "whitespace id": "                  "};
+    map<string> invalidIds = {"empty id": "", "whitespace id": "                  ", "leading spaces": "   abc", "trailing spaces": "abc   ", "leading and trailing spaces": "  abc  "};
 
     foreach var [label, invalidId] in invalidIds.entries() {
         json payload = {
