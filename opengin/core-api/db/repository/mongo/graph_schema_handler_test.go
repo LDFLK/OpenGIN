@@ -86,7 +86,7 @@ func TestInsertAndReadLatestGraphSchema(t *testing.T) {
 	assert.Equal(t, `{"kindDefs": "..."}`, latest.Source)
 	// The whole schema survives the round trip, including relationships with several pairs.
 	assert.Equal(t, schema, latest.Schema)
-	assert.Len(t, latest.Schema.AllowedPairs("located_in"), 2)
+	assert.Len(t, latest.Schema.AllowedPairs("LOCATED_IN"), 2)
 	// CreatedAt is filled in; MongoDB stores dates to the millisecond.
 	assert.WithinDuration(t, before, latest.CreatedAt, 5*time.Second)
 }
@@ -245,7 +245,7 @@ func TestGraphSchemaIsStoredAsNestedFields(t *testing.T) {
 
 	// Query inside the stored schema.
 	count, err := repo.graphSchemaCollection().CountDocuments(testCtx, bson.M{
-		"schema.relationshipDefs.name": "located_in",
+		"schema.relationshipDefs.name": "LOCATED_IN",
 		"schema.kindDefs.major":        "Organization",
 	})
 	if assert.NoError(t, err) {

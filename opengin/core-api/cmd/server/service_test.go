@@ -4,13 +4,19 @@
 package main
 
 import (
+	"context"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"lk/datafoundation/core-api/db/config"
 	mongorepository "lk/datafoundation/core-api/db/repository/mongo"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
 	"lk/datafoundation/core-api/pkg/graphschema"
@@ -256,6 +262,214 @@ func TestGraphSchemaVersionToProtoEmptyRelationships(t *testing.T) {
 
 	assert.NotNil(t, response.RelationshipDefs)
 	assert.Empty(t, response.RelationshipDefs)
+}
+
+func TestGraphSchemaViolationsError(t *testing.T) {
+	err := graphSchemaViolationsError([]graphschema.Violation{
+		{Path: "kindDefs[0].major", Message: `"lk-region" is not a valid name`},
+		{Path: "", Message: "schema is required"},
+	})
+
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	assert.Equal(t,
+		"the graph schema is invalid (2 violation(s)):\n"+
+			"kindDefs[0].major: \"lk-region\" is not a valid name\n"+
+			"schema is required",
+		status.Convert(err).Message())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Graph schema RPCs. These need MongoDB (MONGO_URI, as in .env) and are skipped without it.
+// They use their own database, which is dropped before and after each test.
+// ---------------------------------------------------------------------------------------------
+
+func newGraphSchemaTestServer(t *testing.T) (*Server, *mongorepository.MongoRepository) {
+	t.Helper()
+	uri := os.Getenv("MONGO_URI")
+	if uri == "" {
+		t.Skip("MONGO_URI is not set; skipping graph schema RPC tests that need MongoDB")
+	}
+	dbName := os.Getenv("MONGO_DB_NAME")
+	if dbName == "" {
+		dbName = "opengin"
+	}
+	dbName += "_graph_schema_service_test"
+
+	ctx := context.Background()
+	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
+	if err != nil {
+		t.Fatalf("failed to connect to MongoDB: %v", err)
+	}
+	drop := func() {
+		if err := client.Database(dbName).Drop(ctx); err != nil {
+			t.Fatalf("failed to drop test database %s: %v", dbName, err)
+		}
+	}
+	drop()
+	t.Cleanup(func() {
+		drop()
+		_ = client.Disconnect(ctx)
+	})
+
+	repo := mongorepository.NewMongoRepository(ctx, &config.MongoConfig{URI: uri, DBName: dbName})
+	return &Server{mongoRepo: repo}, repo
+}
+
+// replaceRequestFromFixture builds a ReplaceGraphSchemaRequest for a fixture schema.
+func replaceRequestFromFixture(t *testing.T, name string) *pb.ReplaceGraphSchemaRequest {
+	t.Helper()
+	asProto := graphSchemaVersionToProto(&mongorepository.GraphSchemaVersion{Schema: loadGraphSchemaFixture(t, name)})
+	return &pb.ReplaceGraphSchemaRequest{
+		Description:      asProto.Description,
+		KindDefs:         asProto.KindDefs,
+		RelationshipDefs: asProto.RelationshipDefs,
+		Source:           `{"fixture": "` + name + `"}`,
+	}
+}
+
+func TestReadGraphSchemaWhenNoneRegistered(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+
+	response, err := server.ReadGraphSchema(context.Background(), &pb.Empty{})
+	assert.Nil(t, response)
+	assert.Equal(t, codes.NotFound, status.Code(err), "got %v", err)
+}
+
+func TestPatchGraphSchemaWhenNoneRegistered(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+
+	response, err := server.PatchGraphSchema(context.Background(), &pb.PatchGraphSchemaRequest{Description: "x"})
+	assert.Nil(t, response)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err), "got %v", err)
+}
+
+func TestReplaceGraphSchemaCreatesAndReplaces(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+	ctx := context.Background()
+	req := replaceRequestFromFixture(t, "lk_regions_government.json")
+
+	first, err := server.ReplaceGraphSchema(ctx, req)
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, int32(1), first.Version)
+	assert.Equal(t, mongorepository.GraphSchemaChangeReplace, first.Change)
+	assert.Equal(t, req.Source, first.Source)
+	assert.Equal(t, req.Description, first.Description)
+	assert.True(t, proto.Equal(&pb.GraphSchema{KindDefs: req.KindDefs, RelationshipDefs: req.RelationshipDefs},
+		&pb.GraphSchema{KindDefs: first.KindDefs, RelationshipDefs: first.RelationshipDefs}))
+	_, err = time.Parse(time.RFC3339, first.CreatedAt)
+	assert.NoError(t, err, "createdAt should be RFC 3339, got %q", first.CreatedAt)
+
+	// Reading returns what was stored.
+	read, err := server.ReadGraphSchema(ctx, &pb.Empty{})
+	if assert.NoError(t, err) {
+		assert.True(t, proto.Equal(first, read), "got %v", read)
+	}
+
+	// Replacing again stores version 2 with the new schema.
+	second, err := server.ReplaceGraphSchema(ctx, replaceRequestFromFixture(t, "valid_wildcards.json"))
+	if assert.NoError(t, err) {
+		assert.Equal(t, int32(2), second.Version)
+		assert.Equal(t, mongorepository.GraphSchemaChangeReplace, second.Change)
+	}
+	read, err = server.ReadGraphSchema(ctx, &pb.Empty{})
+	if assert.NoError(t, err) {
+		assert.Equal(t, int32(2), read.Version)
+	}
+}
+
+func TestReplaceGraphSchemaRejectsInvalidSchema(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+	ctx := context.Background()
+
+	response, err := server.ReplaceGraphSchema(ctx, &pb.ReplaceGraphSchemaRequest{
+		KindDefs: []*pb.GraphSchemaKindDef{{Major: "lk-region", Minors: []string{"country"}}},
+	})
+	assert.Nil(t, response)
+	assert.Equal(t, codes.InvalidArgument, status.Code(err), "got %v", err)
+	assert.Contains(t, status.Convert(err).Message(), "kindDefs[0].major")
+
+	// Nothing was stored.
+	_, err = server.ReadGraphSchema(ctx, &pb.Empty{})
+	assert.Equal(t, codes.NotFound, status.Code(err), "got %v", err)
+}
+
+func TestPatchGraphSchemaStoresNewVersion(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+	ctx := context.Background()
+	_, err := server.ReplaceGraphSchema(ctx, replaceRequestFromFixture(t, "lk_regions_government.json"))
+	if !assert.NoError(t, err) {
+		return
+	}
+
+	patched, err := server.PatchGraphSchema(ctx, &pb.PatchGraphSchemaRequest{
+		Description: "with researchers",
+		Add: &pb.GraphSchemaAdditions{
+			KindDefs: []*pb.GraphSchemaKindDef{{Major: "Person", Minors: []string{"Researcher"}}},
+		},
+		Source: `{"add": "..."}`,
+	})
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, int32(2), patched.Version)
+	assert.Equal(t, mongorepository.GraphSchemaChangePatch, patched.Change)
+	assert.Equal(t, `{"add": "..."}`, patched.Source)
+	assert.Equal(t, "with researchers", patched.Description)
+
+	var personMinors []string
+	for _, kindDef := range patched.KindDefs {
+		if kindDef.Major == "Person" {
+			personMinors = kindDef.Minors
+		}
+	}
+	assert.Equal(t, []string{"Citizen", "Researcher"}, personMinors)
+
+	read, err := server.ReadGraphSchema(ctx, &pb.Empty{})
+	if assert.NoError(t, err) {
+		assert.True(t, proto.Equal(patched, read), "got %v", read)
+	}
+}
+
+func TestPatchGraphSchemaRejectsInvalidPatch(t *testing.T) {
+	server, _ := newGraphSchemaTestServer(t)
+	ctx := context.Background()
+	original, err := server.ReplaceGraphSchema(ctx, replaceRequestFromFixture(t, "lk_regions_government.json"))
+	if !assert.NoError(t, err) {
+		return
+	}
+
+	response, err := server.PatchGraphSchema(ctx, &pb.PatchGraphSchemaRequest{
+		Description: "should not be stored",
+		Remove:      &pb.GraphSchemaRemovals{Relationships: []string{"NOT_A_RELATIONSHIP"}},
+	})
+	assert.Nil(t, response)
+	assert.Equal(t, codes.InvalidArgument, status.Code(err), "got %v", err)
+	assert.Contains(t, status.Convert(err).Message(), `remove.relationships[0]: unknown relationship "NOT_A_RELATIONSHIP"`)
+
+	// The latest version is unchanged.
+	read, err := server.ReadGraphSchema(ctx, &pb.Empty{})
+	if assert.NoError(t, err) {
+		assert.True(t, proto.Equal(original, read), "got %v", read)
+	}
+}
+
+// If another write stores the same version first, the RPC returns codes.Aborted.
+func TestInsertGraphSchemaVersionCollisionIsAborted(t *testing.T) {
+	server, repo := newGraphSchemaTestServer(t)
+	ctx := context.Background()
+	schema := loadGraphSchemaFixture(t, "lk_regions_government.json")
+
+	assert.NoError(t, repo.InsertGraphSchema(ctx, &mongorepository.GraphSchemaVersion{
+		Version: 1, Change: mongorepository.GraphSchemaChangeReplace, Schema: schema,
+	}))
+
+	response, err := server.insertGraphSchemaVersion(ctx, "test", &mongorepository.GraphSchemaVersion{
+		Version: 1, Change: mongorepository.GraphSchemaChangeReplace, Schema: schema,
+	})
+	assert.Nil(t, response)
+	assert.Equal(t, codes.Aborted, status.Code(err), "got %v", err)
 }
 
 // import (
