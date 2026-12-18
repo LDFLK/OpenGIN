@@ -534,6 +534,95 @@ function testCreateMinimalGraphEntityViaRest() returns error? {
 }
 
 @test:Config {
+    groups: ["entity", "validation"]
+}
+function testCreateEntityWithoutId() returns error? {
+    // Initialize an HTTP client for the REST API with HTTP/2 support
+    http:ClientConfiguration httpConfig = {
+        httpVersion: "2.0"
+    };
+    http:Client restClient = check new (testIngestionServiceUrl, httpConfig);
+
+    // Payload with missing id field
+    json payloadWithoutId = {
+        "kind": {
+            "major": "Person",
+            "minor": "Employee"
+        },
+        "created": "2025-01-01T00:00:00Z",
+        "terminated": "",
+        "name": {
+            "startTime": "2025-01-01T00:00:00Z",
+            "endTime": "",
+            "value": "No Id User"
+        },
+        "metadata": [],
+        "attributes": [],
+        "relationships": []
+    };
+
+    // Send request
+    http:Response|error response = restClient->post("/entities", payloadWithoutId);
+
+    if response is error {
+        test:assertFail("HTTP request failed: " + response.message());
+    }
+
+    http:Response httpResponse = <http:Response>response;
+    test:assertEquals(httpResponse.statusCode, 400, "Expected 400 Bad Request for missing entity id");
+    io:println("testCreateEntityWithoutId: correctly returned 400 for missing id");
+
+    return;
+}
+
+@test:Config {
+    groups: ["entity", "validation"]
+}
+function testCreateEntityWithInvalidId() returns error? {
+    // Initialize an HTTP client for the REST API with HTTP/2 support
+    http:ClientConfiguration httpConfig = {
+        httpVersion: "2.0"
+    };
+    http:Client restClient = check new (testIngestionServiceUrl, httpConfig);
+
+    // Test cases: empty id, whitespace-only id, and ids with leading/trailing spaces
+    map<string> invalidIds = {"empty id": "", "whitespace id": "                  ", "leading spaces": "   abc", "trailing spaces": "abc   ", "leading and trailing spaces": "  abc  "};
+
+    foreach var [label, invalidId] in invalidIds.entries() {
+        json payload = {
+            "id": invalidId,
+            "kind": {
+                "major": "Person",
+                "minor": "Employee"
+            },
+            "created": "2025-01-01T00:00:00Z",
+            "terminated": "",
+            "name": {
+                "startTime": "2025-01-01T00:00:00Z",
+                "endTime": "",
+                "value": "Invalid Id User"
+            },
+            "metadata": [],
+            "attributes": [],
+            "relationships": []
+        };
+
+        // Send request
+        http:Response|error response = restClient->post("/entities", payload);
+
+        if response is error {
+            test:assertFail("HTTP request failed for " + label + ": " + response.message());
+        }
+
+        http:Response httpResponse = <http:Response>response;
+        test:assertEquals(httpResponse.statusCode, 400, "Expected 400 Bad Request for " + label);
+        io:println("testCreateEntityWithInvalidId: correctly returned 400 for " + label);
+    }
+
+    return;
+}
+
+@test:Config {
     groups: ["entity", "relationship"]
 }
 function testEntityWithRelationship() returns error? {

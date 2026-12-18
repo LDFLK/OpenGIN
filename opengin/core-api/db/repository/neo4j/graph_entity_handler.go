@@ -187,6 +187,14 @@ func (repo *Neo4jRepository) GetFilteredRelationships(ctx context.Context, entit
 // validateGraphEntityCreation checks if an entity has all required fields for Neo4j storage.
 // It returns an error describing the first problem found, or nil if the entity is valid.
 func validateGraphEntityCreation(entity *pb.Entity) error {
+	if strings.TrimSpace(entity.Id) == "" {
+		return fmt.Errorf("missing required fields for Neo4j entity creation: missing or empty Id")
+	}
+	// Check if Id has leading or trailing spaces
+	if entity.Id != strings.TrimSpace(entity.Id) {
+		return fmt.Errorf("invalid entity Id: Id must not have leading or trailing spaces")
+	}
+
 	// Check if Kind is present with a non-blank Major and a non-empty Minor.
 	// Minor is required here (non-empty); graphschema.ValidateMinorKind then rejects whitespace-only or malformed '+' segments.
 	if entity.Kind == nil || strings.TrimSpace(entity.Kind.GetMajor()) == "" || entity.Kind.GetMinor() == "" {

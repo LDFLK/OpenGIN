@@ -27,10 +27,10 @@ import (
 // Server implements the COREService
 type Server struct {
 	pb.UnimplementedCOREServiceServer
-	mongoRepo            *mongorepository.MongoRepository
-	neo4jRepo            *neo4jrepository.Neo4jRepository
-	postgresRepo         *postgres.PostgresRepository
-	attributeProcessor   *engine.EntityAttributeProcessor
+	mongoRepo          *mongorepository.MongoRepository
+	neo4jRepo          *neo4jrepository.Neo4jRepository
+	postgresRepo       *postgres.PostgresRepository
+	attributeProcessor *engine.EntityAttributeProcessor
 }
 
 // CreateEntity handles entity creation with relationships, metadata and attributes

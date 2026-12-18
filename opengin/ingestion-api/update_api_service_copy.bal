@@ -128,13 +128,24 @@ service / on ep0 {
     # Create a new entity
     #
     # + return - Entity created 
-    resource function post entities(@http:Payload json jsonPayload) returns Entity|error {
+    resource function post entities(@http:Payload json jsonPayload) returns Entity|http:BadRequest|error {
         // Convert JSON to Entity with custom mapping
         io:println("[CreateEntity] jsonPayload: ", jsonPayload);
         Entity payload = check convertJsonToEntity(jsonPayload);
-        
+
+        if payload.id.trim() == "" {
+            log:printError("[CreateEntity] Validation failed: entity Id cannot be empty");
+            return <http:BadRequest>{body: "entity Id cannot be empty"};
+        }
+
+        // Validate that id has no leading/trailing spaces
+        if payload.id != payload.id.trim() {
+            log:printError("[CreateEntity] Validation failed: entity Id has leading or trailing spaces");
+            return <http:BadRequest>{body: "entity Id must not have leading or trailing spaces"};
+        }
+
         io:println("[CreateEntity] Protobuf Payload: ", payload);
-        
+
         var result = ep->CreateEntity(payload);
         if result is error {
             log:printError("gRPC CreateEntity failed: ", result);
