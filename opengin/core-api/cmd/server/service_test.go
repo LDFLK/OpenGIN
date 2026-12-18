@@ -296,22 +296,28 @@ func newGraphSchemaTestServer(t *testing.T) (*Server, *mongorepository.MongoRepo
 	dbName += "_graph_schema_service_test"
 
 	ctx := context.Background()
+
+	// Each client is closed in its own cleanup, registered as soon as it exists, so it is closed
+	// even if a later step fails. Cleanups run in reverse order: drop, then close the repository,
+	// then disconnect the client used for dropping.
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
 		t.Fatalf("failed to connect to MongoDB: %v", err)
 	}
-	drop := func() {
-		if err := client.Database(dbName).Drop(ctx); err != nil {
-			t.Fatalf("failed to drop test database %s: %v", dbName, err)
-		}
-	}
-	drop()
-	t.Cleanup(func() {
-		drop()
-		_ = client.Disconnect(ctx)
-	})
+	t.Cleanup(func() { _ = client.Disconnect(ctx) })
 
 	repo := mongorepository.NewMongoRepository(ctx, &config.MongoConfig{URI: uri, DBName: dbName})
+	t.Cleanup(func() { _ = repo.Close(ctx) })
+
+	if err := client.Database(dbName).Drop(ctx); err != nil {
+		t.Fatalf("failed to drop test database %s: %v", dbName, err)
+	}
+	t.Cleanup(func() {
+		if err := client.Database(dbName).Drop(ctx); err != nil {
+			t.Errorf("failed to drop test database %s: %v", dbName, err)
+		}
+	})
+
 	return &Server{mongoRepo: repo}, repo
 }
 

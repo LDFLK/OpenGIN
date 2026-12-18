@@ -70,6 +70,11 @@ func NewMongoRepository(ctx context.Context, config *config.MongoConfig) *MongoR
 	}
 }
 
+// Close disconnects the repository's MongoDB client, closing its connections.
+func (repo *MongoRepository) Close(ctx context.Context) error {
+	return repo.client.Disconnect(ctx)
+}
+
 func (repo *MongoRepository) collection() *mongo.Collection {
 	return repo.client.Database(repo.config.DBName).Collection(repo.config.Collection)
 }
