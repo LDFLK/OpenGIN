@@ -189,9 +189,9 @@ func validateGraphEntityCreation(entity *pb.Entity) error {
 	if strings.TrimSpace(entity.Id) == "" {
 		return fmt.Errorf("missing required fields for Neo4j entity creation: missing or empty Id")
 	}
-	// Check if Id is present and non-blank
+	// Check if Id has leading or trailing spaces
 	if entity.Id != strings.TrimSpace(entity.Id) {
-		return fmt.Errorf("missing required fields for Neo4j entity creation: Id must not have leading or trailing spaces")
+		return fmt.Errorf("invalid entity Id: Id must not have leading or trailing spaces")
 	}
 
 	// Check if Kind is present with a non-blank Major and a non-empty Minor.

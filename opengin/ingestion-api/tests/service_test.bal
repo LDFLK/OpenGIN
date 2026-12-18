@@ -585,7 +585,7 @@ function testCreateEntityWithInvalidId() returns error? {
     };
     http:Client restClient = check new (testIngestionServiceUrl, httpConfig);
 
-    // Test cases: empty id and whitespace-only id
+    // Test cases: empty id, whitespace-only id, and ids with leading/trailing spaces
     map<string> invalidIds = {"empty id": "", "whitespace id": "                  ", "leading spaces": "   abc", "trailing spaces": "abc   ", "leading and trailing spaces": "  abc  "};
 
     foreach var [label, invalidId] in invalidIds.entries() {

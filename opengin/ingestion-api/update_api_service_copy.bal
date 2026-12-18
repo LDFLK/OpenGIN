@@ -138,7 +138,7 @@ service / on ep0 {
             return <http:BadRequest>{body: "entity Id cannot be empty"};
         }
 
-        // Validate that id has no leading/trailing spaces and is non-blank
+        // Validate that id has no leading/trailing spaces
         if payload.id != payload.id.trim() {
             log:printError("[CreateEntity] Validation failed: entity Id has leading or trailing spaces");
             return <http:BadRequest>{body: "entity Id must not have leading or trailing spaces"};
