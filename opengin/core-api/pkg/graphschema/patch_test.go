@@ -466,6 +466,76 @@ func TestApplyReplacingLastMinorUsedByWildcard(t *testing.T) {
 	})
 }
 
+// Removing the "*" minor is not blocked by "Major/*" endpoints: those are wildcards that only
+// need the Major to exist. Whether the result is still valid is decided after additions.
+func TestApplyRemovingWildcardMinor(t *testing.T) {
+	newBase := func(organizationMinors ...string) *Schema {
+		return &Schema{
+			KindDefs: []KindDef{
+				{Major: "Organization", Minors: organizationMinors},
+				{Major: "Region", Minors: []string{"country"}},
+			},
+			RelationshipDefs: []RelationshipDef{
+				{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/*", To: "Region/country"}}},
+			},
+		}
+	}
+	removeWildcard := PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"*"}}}}
+
+	t.Run("replaced by a concrete minor in the same patch", func(t *testing.T) {
+		result, violations := Apply(newBase("*"), &Patch{
+			Remove: removeWildcard,
+			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Ministry"}}}},
+		})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Ministry"}, findKindDef(result, "Organization").Minors)
+			assert.Equal(t, []Endpoint{{From: "Organization/*", To: "Region/country"}}, result.AllowedPairs("LOCATED_IN"))
+		}
+	})
+
+	t.Run("other minors remain", func(t *testing.T) {
+		result, violations := Apply(newBase("*", "Minister"), &Patch{Remove: removeWildcard})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Minister"}, findKindDef(result, "Organization").Minors)
+			assert.Equal(t, []Endpoint{{From: "Organization/*", To: "Region/country"}}, result.AllowedPairs("LOCATED_IN"))
+		}
+	})
+
+	t.Run("last minor with no replacement is rejected", func(t *testing.T) {
+		result, violations := Apply(newBase("*"), &Patch{Remove: removeWildcard})
+		assert.Nil(t, result)
+		if assert.Len(t, violations, 1, "got %v", violations) {
+			assert.Equal(t, "remove.kindDefs[0].minors[0]", violations[0].Path)
+			assert.Contains(t, violations[0].Message,
+				`kind Organization/* is still used by relationship "LOCATED_IN" pair Organization/* -> Region/country, as it is the last minor of Organization`)
+		}
+	})
+
+	// An endpoint whose minor was allowed only by "*" is no longer valid once "*" is removed,
+	// unless the patch adds that minor.
+	t.Run("endpoint allowed only by the wildcard minor", func(t *testing.T) {
+		base := newBase("*", "Minister")
+		base.RelationshipDefs = append(base.RelationshipDefs, RelationshipDef{
+			Name: "HEADQUARTERED_IN", Endpoints: []Endpoint{{From: "Organization/Department", To: "Region/country"}},
+		})
+
+		result, violations := Apply(base, &Patch{Remove: removeWildcard})
+		assert.Nil(t, result)
+		if assert.Len(t, violations, 1, "got %v", violations) {
+			assert.Equal(t, "relationshipDefs[1].endpoints[0].from", violations[0].Path)
+			assert.Contains(t, violations[0].Message, "Organization/Department")
+		}
+
+		result, violations = Apply(base, &Patch{
+			Remove: removeWildcard,
+			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Department"}}}},
+		})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Minister", "Department"}, findKindDef(result, "Organization").Minors)
+		}
+	})
+}
+
 func TestApplyNilInputs(t *testing.T) {
 	result, violations := Apply(nil, &Patch{})
 	assert.Nil(t, result)

@@ -215,11 +215,16 @@ func (p *patcher) removeKinds(kindDefs []KindDef) {
 			}
 
 			// An exact reference can't be satisfied by anything added later, so it is checked now.
-			// "Major/*" references are checked in checkDroppedMajors, after additions.
-			if user, found := p.findEndpointUsing(ref); found {
-				p.addViolation(minorPath,
-					"kind %s is still used by %s; remove that pair or relationship in the same patch", ref, user)
-				continue
+			// This doesn't apply when removing the "*" minor: its reference, "Major/*", is a
+			// wildcard that needs only the Major, not the "*" minor. Wildcard references are checked
+			// in checkDroppedMajors after additions, and references that only the "*" minor allowed
+			// (e.g. "Person/Anything") are checked by Validate on the result.
+			if minor != AnyMinor {
+				if user, found := p.findEndpointUsing(ref); found {
+					p.addViolation(minorPath,
+						"kind %s is still used by %s; remove that pair or relationship in the same patch", ref, user)
+					continue
+				}
 			}
 
 			kindDef := &p.schema.KindDefs[i]
