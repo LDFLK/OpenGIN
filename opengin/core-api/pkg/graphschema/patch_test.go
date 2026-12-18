@@ -94,17 +94,62 @@ func TestApplyPatches(t *testing.T) {
 			},
 		},
 		"one of several pairs is removed": {
-			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "LOCATED_IN", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}},
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+				{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Government", To: "Region/country"}}},
 			}}},
 			check: func(t *testing.T, result *Schema) {
 				assert.Equal(t, []Endpoint{{From: "Organization/Department", To: administrativeDistrict}},
 					result.AllowedPairs("LOCATED_IN"))
 			},
 		},
+		"several pairs of one relationship are removed in one entry": {
+			patch: Patch{
+				Add: PatchAdditions{RelationshipDefs: []RelationshipDef{
+					{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Region/country"}}},
+				}},
+				Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+					{Name: "LOCATED_IN", Endpoints: []Endpoint{
+						{From: "Organization/Department", To: administrativeDistrict},
+						{From: "Organization/Government", To: "Region/country"},
+					}},
+				}},
+			},
+			check: func(t *testing.T, result *Schema) {
+				assert.Equal(t, []Endpoint{{From: "Organization/Minister", To: "Region/country"}},
+					result.AllowedPairs("LOCATED_IN"))
+			},
+		},
+		"several minors of one Major are removed in one entry": {
+			patch: Patch{Remove: PatchRemovals{
+				KindDefs: []KindDef{{Major: "Region", Minors: []string{
+					"country-level-3+lk-local-government", "country-level-3+lk-medical-officer-of-health",
+				}}},
+				Relationships: []string{"AS_LOCAL_GOVERNMENT", "AS_MEDICAL_OFFICER_OF_HEALTH"},
+			}},
+			check: func(t *testing.T, result *Schema) {
+				region := findKindDef(result, "Region").Minors
+				assert.Len(t, region, 7)
+				assert.NotContains(t, region, "country-level-3+lk-local-government")
+				assert.NotContains(t, region, "country-level-3+lk-medical-officer-of-health")
+			},
+		},
+		"a block can be moved from add to remove to undo it": {
+			patch: Patch{Remove: PatchRemovals{
+				KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister", "Department"}}},
+				RelationshipDefs: []RelationshipDef{
+					{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Department", To: administrativeDistrict}}},
+				},
+				Relationships: []string{"AS_MINISTER", "AS_DEPARTMENT", "AS_APPOINTED"},
+			}},
+			check: func(t *testing.T, result *Schema) {
+				assert.Equal(t, []string{"Government"}, findKindDef(result, "Organization").Minors)
+				assert.Equal(t, []Endpoint{{From: "Organization/Government", To: "Region/country"}},
+					result.AllowedPairs("LOCATED_IN"))
+			},
+		},
 		"a relationship and the kind only it used are removed together": {
 			patch: Patch{Remove: PatchRemovals{
-				Kinds:         []string{localGovernmentKind},
+				KindDefs:      []KindDef{{Major: "Region", Minors: []string{"country-level-3+lk-local-government"}}},
 				Relationships: []string{"AS_LOCAL_GOVERNMENT"},
 			}},
 			check: func(t *testing.T, result *Schema) {
@@ -115,7 +160,7 @@ func TestApplyPatches(t *testing.T) {
 		},
 		"removing a Major's last minor drops the Major": {
 			patch: Patch{Remove: PatchRemovals{
-				Kinds:         []string{"Person/Citizen"},
+				KindDefs:      []KindDef{{Major: "Person", Minors: []string{"Citizen"}}},
 				Relationships: []string{"AS_APPOINTED"},
 			}},
 			check: func(t *testing.T, result *Schema) {
@@ -125,8 +170,8 @@ func TestApplyPatches(t *testing.T) {
 		},
 		"the only pair can be replaced in the same patch": {
 			patch: Patch{
-				Remove: PatchRemovals{Endpoints: []EndpointRef{
-					{Name: "AS_DEPARTMENT", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
+				Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+					{Name: "AS_DEPARTMENT", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Organization/Department"}}},
 				}},
 				Add: PatchAdditions{RelationshipDefs: []RelationshipDef{
 					{Name: "AS_DEPARTMENT", Endpoints: []Endpoint{{From: "Organization/Government", To: "Organization/Department"}}},
@@ -139,8 +184,8 @@ func TestApplyPatches(t *testing.T) {
 		},
 		"removing a relationship's pairs and the relationship together": {
 			patch: Patch{Remove: PatchRemovals{
-				Endpoints:     []EndpointRef{{Name: "AS_DEPARTMENT", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}}},
-				Relationships: []string{"AS_DEPARTMENT"},
+				RelationshipDefs: []RelationshipDef{{Name: "AS_DEPARTMENT", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Organization/Department"}}}},
+				Relationships:    []string{"AS_DEPARTMENT"},
 			}},
 			check: func(t *testing.T, result *Schema) {
 				assert.Nil(t, findRelationshipDef(result, "AS_DEPARTMENT"))
@@ -156,9 +201,9 @@ func TestApplyPatches(t *testing.T) {
 					}}},
 				},
 				Remove: PatchRemovals{
-					Kinds:         []string{localGovernmentKind},
-					Relationships: []string{"AS_LOCAL_GOVERNMENT"},
-					Endpoints:     []EndpointRef{{Name: "LOCATED_IN", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}},
+					KindDefs:         []KindDef{{Major: "Region", Minors: []string{"country-level-3+lk-local-government"}}},
+					Relationships:    []string{"AS_LOCAL_GOVERNMENT"},
+					RelationshipDefs: []RelationshipDef{{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Government", To: "Region/country"}}}},
 				},
 			},
 			check: func(t *testing.T, result *Schema) {
@@ -189,17 +234,17 @@ func TestApplyViolations(t *testing.T) {
 		expected []Violation // Message is matched as a substring
 	}{
 		"removing a pair of an unknown relationship": {
-			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{{Name: "MISSING", Endpoint: Endpoint{From: "a/b", To: "c/d"}}}}},
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{{Name: "MISSING", Endpoints: []Endpoint{{From: "a/b", To: "c/d"}}}}}},
 			expected: []Violation{
-				{Path: "remove.endpoints[0]", Message: `unknown relationship "MISSING"`},
+				{Path: "remove.relationshipDefs[0].name", Message: `unknown relationship "MISSING"`},
 			},
 		},
 		"removing a pair the relationship does not have": {
-			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "LOCATED_IN", Endpoint: Endpoint{From: "Person/Citizen", To: "Region/country"}},
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+				{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Person/Citizen", To: "Region/country"}}},
 			}}},
 			expected: []Violation{
-				{Path: "remove.endpoints[0]", Message: `relationship "LOCATED_IN" has no pair Person/Citizen -> Region/country`},
+				{Path: "remove.relationshipDefs[0].endpoints[0]", Message: `relationship "LOCATED_IN" has no pair Person/Citizen -> Region/country`},
 			},
 		},
 		"removing an unknown relationship": {
@@ -209,33 +254,67 @@ func TestApplyViolations(t *testing.T) {
 			},
 		},
 		"removing an unknown kind": {
-			patch: Patch{Remove: PatchRemovals{Kinds: []string{"Region/district"}}},
+			patch: Patch{Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Region", Minors: []string{"district"}}}}},
 			expected: []Violation{
-				{Path: "remove.kinds[0]", Message: "unknown kind Region/district"},
+				{Path: "remove.kindDefs[0].minors[0]", Message: "unknown kind Region/district"},
 			},
 		},
-		"removing a malformed kind reference": {
-			patch: Patch{Remove: PatchRemovals{Kinds: []string{"Region"}}},
+		"removing minors of an unknown Major": {
+			patch: Patch{Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Place", Minors: []string{"City"}}}}},
 			expected: []Violation{
-				{Path: "remove.kinds[0]", Message: `"Region" is not in Major/Minor form`},
+				{Path: "remove.kindDefs[0].major", Message: `unknown Major "Place"`},
+			},
+		},
+		"removing minors without listing any": {
+			patch: Patch{Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Region"}}}},
+			expected: []Violation{
+				{Path: "remove.kindDefs[0].minors", Message: `no minors listed; list the minors of "Region" to remove`},
+			},
+		},
+		"one unknown minor among several": {
+			patch: Patch{Remove: PatchRemovals{KindDefs: []KindDef{
+				{Major: "Organization", Minors: []string{"Agency", "Minister"}},
+			}}},
+			expected: []Violation{
+				{Path: "remove.kindDefs[0].minors[0]", Message: "unknown kind Organization/Agency"},
+				{Path: "remove.kindDefs[0].minors[1]", Message: "kind Organization/Minister is still used by"},
+			},
+		},
+		"removing pairs without listing any": {
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{{Name: "LOCATED_IN"}}}},
+			expected: []Violation{
+				{Path: "remove.relationshipDefs[0].endpoints",
+					Message: `no pairs listed; to remove the whole relationship "LOCATED_IN", use remove.relationships`},
+			},
+		},
+		"removing every pair of a relationship by listing them all": {
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+				{Name: "LOCATED_IN", Endpoints: []Endpoint{
+					{From: "Organization/Department", To: administrativeDistrict},
+					{From: "Organization/Government", To: "Region/country"},
+				}},
+			}}},
+			expected: []Violation{
+				{Path: "remove.relationshipDefs[0].endpoints[1]",
+					Message: `removes the last pair of relationship "LOCATED_IN"; use remove.relationships instead`},
 			},
 		},
 		"removing a kind that is still used": {
-			patch: Patch{Remove: PatchRemovals{Kinds: []string{"Region/country-level-3+lk-medical-officer-of-health"}}},
+			patch: Patch{Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Region", Minors: []string{"country-level-3+lk-medical-officer-of-health"}}}}},
 			expected: []Violation{
 				{
-					Path: "remove.kinds[0]",
+					Path: "remove.kindDefs[0].minors[0]",
 					Message: `kind Region/country-level-3+lk-medical-officer-of-health is still used by relationship ` +
 						`"AS_MEDICAL_OFFICER_OF_HEALTH"`,
 				},
 			},
 		},
 		"removing the last pair of a relationship": {
-			patch: Patch{Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "AS_DEPARTMENT", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
+			patch: Patch{Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+				{Name: "AS_DEPARTMENT", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Organization/Department"}}},
 			}}},
 			expected: []Violation{
-				{Path: "remove.endpoints[0]", Message: `removes the last pair of relationship "AS_DEPARTMENT"; use remove.relationships instead`},
+				{Path: "remove.relationshipDefs[0].endpoints[0]", Message: `removes the last pair of relationship "AS_DEPARTMENT"; use remove.relationships instead`},
 			},
 		},
 		"adding a pair the relationship already has": {
@@ -264,13 +343,13 @@ func TestApplyViolations(t *testing.T) {
 			patch: Patch{
 				Add: PatchAdditions{KindDefs: []KindDef{{Major: "Person", Minors: []string{"Citizen"}}}},
 				Remove: PatchRemovals{
-					Kinds:         []string{"Region/district"},
+					KindDefs:      []KindDef{{Major: "Region", Minors: []string{"district"}}},
 					Relationships: []string{"MISSING"},
 				},
 			},
 			expected: []Violation{
 				{Path: "remove.relationships[0]", Message: `unknown relationship "MISSING"`},
-				{Path: "remove.kinds[0]", Message: "unknown kind Region/district"},
+				{Path: "remove.kindDefs[0].minors[0]", Message: "unknown kind Region/district"},
 				{Path: "add.kindDefs[0].minors[0]", Message: "kind Person/Citizen is already declared"},
 			},
 		},
@@ -302,18 +381,18 @@ func TestApplyKindRemovalWithWildcardReference(t *testing.T) {
 	}
 
 	// Organization/* still matches Organization/Department, so Minister can go.
-	result, violations := Apply(base, &Patch{Remove: PatchRemovals{Kinds: []string{"Organization/Minister"}}})
+	result, violations := Apply(base, &Patch{Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister"}}}}})
 	if assert.Empty(t, violations) {
 		assert.Equal(t, []string{"Department"}, findKindDef(result, "Organization").Minors)
 	}
 
 	// Removing both minors would drop the Major that Organization/* refers to.
 	result, violations = Apply(base, &Patch{Remove: PatchRemovals{
-		Kinds: []string{"Organization/Minister", "Organization/Department"},
+		KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister", "Department"}}},
 	}})
 	assert.Nil(t, result)
 	if assert.Len(t, violations, 1, "got %v", violations) {
-		assert.Equal(t, "remove.kinds[1]", violations[0].Path)
+		assert.Equal(t, "remove.kindDefs[0].minors[1]", violations[0].Path)
 		assert.Contains(t, violations[0].Message,
 			`kind Organization/Department is still used by relationship "LOCATED_IN" pair Organization/* -> Region/country`)
 	}
@@ -334,7 +413,7 @@ func TestApplyReplacingLastMinorUsedByWildcard(t *testing.T) {
 
 	t.Run("replacement minor added in the same patch", func(t *testing.T) {
 		result, violations := Apply(newBase(), &Patch{
-			Remove: PatchRemovals{Kinds: []string{"Organization/Minister"}},
+			Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister"}}}},
 			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Ministry"}}}},
 		})
 		if assert.Empty(t, violations) {
@@ -345,12 +424,12 @@ func TestApplyReplacingLastMinorUsedByWildcard(t *testing.T) {
 
 	t.Run("no replacement minor", func(t *testing.T) {
 		result, violations := Apply(newBase(), &Patch{
-			Remove: PatchRemovals{Kinds: []string{"Organization/Minister"}},
+			Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister"}}}},
 		})
 		assert.Nil(t, result)
 		// Only the patch violation: Validate must not also report Organization/* as unknown.
 		if assert.Len(t, violations, 1, "got %v", violations) {
-			assert.Equal(t, "remove.kinds[0]", violations[0].Path)
+			assert.Equal(t, "remove.kindDefs[0].minors[0]", violations[0].Path)
 			assert.Contains(t, violations[0].Message,
 				`kind Organization/Minister is still used by relationship "LOCATED_IN" pair Organization/* -> Region/country, as it is the last minor of Organization`)
 		}
@@ -359,7 +438,7 @@ func TestApplyReplacingLastMinorUsedByWildcard(t *testing.T) {
 	t.Run("wildcard pair removed in the same patch", func(t *testing.T) {
 		result, violations := Apply(newBase(), &Patch{
 			Remove: PatchRemovals{
-				Kinds:         []string{"Organization/Minister"},
+				KindDefs:      []KindDef{{Major: "Organization", Minors: []string{"Minister"}}},
 				Relationships: []string{"LOCATED_IN"},
 			},
 		})
@@ -375,14 +454,84 @@ func TestApplyReplacingLastMinorUsedByWildcard(t *testing.T) {
 		})
 
 		result, violations := Apply(base, &Patch{
-			Remove: PatchRemovals{Kinds: []string{"Organization/Minister"}},
+			Remove: PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Minister"}}}},
 			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Ministry"}}}},
 		})
 		assert.Nil(t, result)
 		if assert.Len(t, violations, 1, "got %v", violations) {
-			assert.Equal(t, "remove.kinds[0]", violations[0].Path)
+			assert.Equal(t, "remove.kindDefs[0].minors[0]", violations[0].Path)
 			assert.Contains(t, violations[0].Message,
 				`kind Organization/Minister is still used by relationship "REPORTS_TO" pair Organization/Minister -> Region/country; remove that pair`)
+		}
+	})
+}
+
+// Removing the "*" minor is not blocked by "Major/*" endpoints: those are wildcards that only
+// need the Major to exist. Whether the result is still valid is decided after additions.
+func TestApplyRemovingWildcardMinor(t *testing.T) {
+	newBase := func(organizationMinors ...string) *Schema {
+		return &Schema{
+			KindDefs: []KindDef{
+				{Major: "Organization", Minors: organizationMinors},
+				{Major: "Region", Minors: []string{"country"}},
+			},
+			RelationshipDefs: []RelationshipDef{
+				{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/*", To: "Region/country"}}},
+			},
+		}
+	}
+	removeWildcard := PatchRemovals{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"*"}}}}
+
+	t.Run("replaced by a concrete minor in the same patch", func(t *testing.T) {
+		result, violations := Apply(newBase("*"), &Patch{
+			Remove: removeWildcard,
+			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Ministry"}}}},
+		})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Ministry"}, findKindDef(result, "Organization").Minors)
+			assert.Equal(t, []Endpoint{{From: "Organization/*", To: "Region/country"}}, result.AllowedPairs("LOCATED_IN"))
+		}
+	})
+
+	t.Run("other minors remain", func(t *testing.T) {
+		result, violations := Apply(newBase("*", "Minister"), &Patch{Remove: removeWildcard})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Minister"}, findKindDef(result, "Organization").Minors)
+			assert.Equal(t, []Endpoint{{From: "Organization/*", To: "Region/country"}}, result.AllowedPairs("LOCATED_IN"))
+		}
+	})
+
+	t.Run("last minor with no replacement is rejected", func(t *testing.T) {
+		result, violations := Apply(newBase("*"), &Patch{Remove: removeWildcard})
+		assert.Nil(t, result)
+		if assert.Len(t, violations, 1, "got %v", violations) {
+			assert.Equal(t, "remove.kindDefs[0].minors[0]", violations[0].Path)
+			assert.Contains(t, violations[0].Message,
+				`kind Organization/* is still used by relationship "LOCATED_IN" pair Organization/* -> Region/country, as it is the last minor of Organization`)
+		}
+	})
+
+	// An endpoint whose minor was allowed only by "*" is no longer valid once "*" is removed,
+	// unless the patch adds that minor.
+	t.Run("endpoint allowed only by the wildcard minor", func(t *testing.T) {
+		base := newBase("*", "Minister")
+		base.RelationshipDefs = append(base.RelationshipDefs, RelationshipDef{
+			Name: "HEADQUARTERED_IN", Endpoints: []Endpoint{{From: "Organization/Department", To: "Region/country"}},
+		})
+
+		result, violations := Apply(base, &Patch{Remove: removeWildcard})
+		assert.Nil(t, result)
+		if assert.Len(t, violations, 1, "got %v", violations) {
+			assert.Equal(t, "relationshipDefs[1].endpoints[0].from", violations[0].Path)
+			assert.Contains(t, violations[0].Message, "Organization/Department")
+		}
+
+		result, violations = Apply(base, &Patch{
+			Remove: removeWildcard,
+			Add:    PatchAdditions{KindDefs: []KindDef{{Major: "Organization", Minors: []string{"Department"}}}},
+		})
+		if assert.Empty(t, violations) {
+			assert.Equal(t, []string{"Minister", "Department"}, findKindDef(result, "Organization").Minors)
 		}
 	})
 }
@@ -410,14 +559,14 @@ func TestApplyDoesNotModifyBase(t *testing.T) {
 				RelationshipDefs: []RelationshipDef{{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Region/country"}}}},
 			},
 			Remove: PatchRemovals{
-				Kinds:         []string{localGovernmentKind},
-				Relationships: []string{"AS_LOCAL_GOVERNMENT"},
-				Endpoints:     []EndpointRef{{Name: "LOCATED_IN", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}},
+				KindDefs:         []KindDef{{Major: "Region", Minors: []string{"country-level-3+lk-local-government"}}},
+				Relationships:    []string{"AS_LOCAL_GOVERNMENT"},
+				RelationshipDefs: []RelationshipDef{{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Government", To: "Region/country"}}}},
 			},
 		},
 		"rejected patch": {
-			Remove: PatchRemovals{Endpoints: []EndpointRef{
-				{Name: "AS_DEPARTMENT", Endpoint: Endpoint{From: "Organization/Minister", To: "Organization/Department"}},
+			Remove: PatchRemovals{RelationshipDefs: []RelationshipDef{
+				{Name: "AS_DEPARTMENT", Endpoints: []Endpoint{{From: "Organization/Minister", To: "Organization/Department"}}},
 			}},
 		},
 	}
@@ -452,16 +601,15 @@ func TestApplyResultDoesNotShareMemoryWithPatch(t *testing.T) {
 
 func TestParsePatch(t *testing.T) {
 	body := `{
-		"baseVersion": 1,
 		"description": "Drop local government",
 		"add": {
 			"kindDefs": [{ "major": "Region", "minors": ["country-level-1+lk-western-province-special"] }],
 			"relationshipDefs": [{ "name": "province", "endpoints": [{ "from": "Region/country", "to": "Region/country-level-1+lk-western-province-special" }] }]
 		},
 		"remove": {
-			"kinds": ["Region/country-level-3+lk-local-government"],
-			"relationships": ["AS_LOCAL_GOVERNMENT"],
-			"endpoints": [{ "name": "LOCATED_IN", "from": "Organization/Government", "to": "Region/country" }]
+			"kindDefs": [{ "major": "Region", "minors": ["country-level-3+lk-local-government"] }],
+			"relationshipDefs": [{ "name": "LOCATED_IN", "endpoints": [{ "from": "Organization/Government", "to": "Region/country" }] }],
+			"relationships": ["AS_LOCAL_GOVERNMENT"]
 		}
 	}`
 
@@ -469,13 +617,14 @@ func TestParsePatch(t *testing.T) {
 	if !assert.NoError(t, err) {
 		return
 	}
-	assert.Equal(t, 1, patch.BaseVersion)
 	assert.Equal(t, "Drop local government", patch.Description)
 	assert.Len(t, patch.Add.KindDefs, 1)
 	assert.Len(t, patch.Add.RelationshipDefs, 1)
-	assert.Equal(t, []string{localGovernmentKind}, patch.Remove.Kinds)
+	assert.Equal(t, []KindDef{{Major: "Region", Minors: []string{"country-level-3+lk-local-government"}}}, patch.Remove.KindDefs)
+	assert.Equal(t, []RelationshipDef{
+		{Name: "LOCATED_IN", Endpoints: []Endpoint{{From: "Organization/Government", To: "Region/country"}}},
+	}, patch.Remove.RelationshipDefs)
 	assert.Equal(t, []string{"AS_LOCAL_GOVERNMENT"}, patch.Remove.Relationships)
-	assert.Equal(t, EndpointRef{Name: "LOCATED_IN", Endpoint: Endpoint{From: "Organization/Government", To: "Region/country"}}, patch.Remove.Endpoints[0])
 }
 
 func TestParsePatchRejectsMalformedInput(t *testing.T) {
@@ -484,13 +633,16 @@ func TestParsePatchRejectsMalformedInput(t *testing.T) {
 		body           string
 		expectErrorMsg string
 	}{
-		{"unknown top-level key", `{"baseVersion": 1, "remvoe": {"kinds": ["Region/country"]}}`, `unknown field "remvoe"`},
+		{"unknown top-level key", `{"description": "x", "remvoe": {"relationships": ["AS_PROVINCE"]}}`, `unknown field "remvoe"`},
+		{"baseVersion is not a patch field", `{"baseVersion": 1}`, `unknown field "baseVersion"`},
 		{"unknown key in add", `{"add": {"kindDef": [{"major": "Region", "minors": ["x"]}]}}`, `unknown field "kindDef"`},
 		{"unknown key in remove", `{"remove": {"relationship": ["province"]}}`, `unknown field "relationship"`},
-		{"unknown key in endpoint ref", `{"remove": {"endpoints": [{"name": "province", "form": "Region/country", "to": "Region/x"}]}}`, `unknown field "form"`},
+		{"old flat kinds removal", `{"remove": {"kinds": ["Region/country"]}}`, `unknown field "kinds"`},
+		{"old flat endpoints removal", `{"remove": {"endpoints": [{"name": "LOCATED_IN", "from": "a/b", "to": "c/d"}]}}`, `unknown field "endpoints"`},
+		{"unknown key in removed pair", `{"remove": {"relationshipDefs": [{"name": "LOCATED_IN", "endpoints": [{"form": "Region/country", "to": "Region/x"}]}]}}`, `unknown field "form"`},
 		{"null", `null`, "document must be a JSON object, not null"},
 		{"empty", ``, "document is empty"},
-		{"trailing data", `{"baseVersion": 1} {}`, "unexpected data after the JSON object"},
+		{"trailing data", `{"description": "x"} {}`, "unexpected data after the JSON object"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

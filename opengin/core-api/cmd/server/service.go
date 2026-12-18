@@ -5,13 +5,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"os"
+	"strings"
+	"time"
 
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
+	"lk/datafoundation/core-api/pkg/graphschema"
 
 	mongorepository "lk/datafoundation/core-api/db/repository/mongo"
 	neo4jrepository "lk/datafoundation/core-api/db/repository/neo4j"
@@ -19,7 +23,9 @@ import (
 	engine "lk/datafoundation/core-api/engine"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -384,6 +390,110 @@ func (s *Server) ReadEntities(ctx context.Context, req *pb.ReadEntityRequest) (*
 	}, nil
 }
 
+// ReplaceGraphSchema creates the graph schema, or replaces the whole of the latest one, with the
+// schema in the request (PUT). The result is stored as a new version, latest + 1.
+func (s *Server) ReplaceGraphSchema(ctx context.Context, req *pb.ReplaceGraphSchemaRequest) (*pb.GraphSchema, error) {
+	log.Printf("[server.ReplaceGraphSchema] Replacing graph schema")
+
+	schema := graphSchemaFromReplaceRequest(req)
+	if violations := graphschema.Validate(&schema); len(violations) > 0 {
+		log.Printf("[server.ReplaceGraphSchema] Rejected: %d violation(s)", len(violations))
+		return nil, graphSchemaViolationsError(violations)
+	}
+
+	latestVersion := 0
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	switch {
+	case err == nil:
+		latestVersion = latest.Version
+	case errors.Is(err, mongorepository.ErrGraphSchemaNotFound):
+		// First schema: it becomes version 1.
+	default:
+		log.Printf("[server.ReplaceGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+
+	return s.insertGraphSchemaVersion(ctx, "ReplaceGraphSchema", &mongorepository.GraphSchemaVersion{
+		Version: latestVersion + 1,
+		Change:  mongorepository.GraphSchemaChangeReplace,
+		Source:  req.GetSource(),
+		Schema:  schema,
+	})
+}
+
+// PatchGraphSchema applies a patch to the latest graph schema (PATCH) and stores the result as a
+// new version, latest + 1. The patch is atomic: if anything in it is wrong, nothing is stored.
+func (s *Server) PatchGraphSchema(ctx context.Context, req *pb.PatchGraphSchemaRequest) (*pb.GraphSchema, error) {
+	log.Printf("[server.PatchGraphSchema] Patching graph schema")
+
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	if errors.Is(err, mongorepository.ErrGraphSchemaNotFound) {
+		return nil, status.Error(codes.FailedPrecondition,
+			"there is no graph schema to patch; create one with ReplaceGraphSchema (PUT /schema) first")
+	}
+	if err != nil {
+		log.Printf("[server.PatchGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+
+	patch := graphSchemaPatchFromRequest(req)
+	patched, violations := graphschema.Apply(&latest.Schema, &patch)
+	if len(violations) > 0 {
+		log.Printf("[server.PatchGraphSchema] Rejected: %d violation(s)", len(violations))
+		return nil, graphSchemaViolationsError(violations)
+	}
+
+	return s.insertGraphSchemaVersion(ctx, "PatchGraphSchema", &mongorepository.GraphSchemaVersion{
+		Version: latest.Version + 1,
+		Change:  mongorepository.GraphSchemaChangePatch,
+		Source:  req.GetSource(),
+		Schema:  *patched,
+	})
+}
+
+// ReadGraphSchema returns the latest version of the graph schema.
+func (s *Server) ReadGraphSchema(ctx context.Context, req *pb.Empty) (*pb.GraphSchema, error) {
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	if errors.Is(err, mongorepository.ErrGraphSchemaNotFound) {
+		return nil, status.Error(codes.NotFound, "no graph schema has been registered yet")
+	}
+	if err != nil {
+		log.Printf("[server.ReadGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+	return graphSchemaVersionToProto(latest), nil
+}
+
+// insertGraphSchemaVersion stores a new graph schema version and returns it as the RPC response.
+// If another write stored the same version first, which is rare, it returns codes.Aborted so the
+// client can retry against the new latest version.
+func (s *Server) insertGraphSchemaVersion(ctx context.Context, rpc string, version *mongorepository.GraphSchemaVersion) (*pb.GraphSchema, error) {
+	err := s.mongoRepo.InsertGraphSchema(ctx, version)
+	if errors.Is(err, mongorepository.ErrGraphSchemaVersionExists) {
+		log.Printf("[server.%s] Version %d was stored by another write first", rpc, version.Version)
+		return nil, status.Error(codes.Aborted,
+			"the graph schema changed while your request was being applied; try again")
+	}
+	if err != nil {
+		log.Printf("[server.%s] Error storing graph schema version %d: %v", rpc, version.Version, err)
+		return nil, status.Errorf(codes.Internal, "error storing the graph schema: %v", err)
+	}
+
+	log.Printf("[server.%s] Stored graph schema version %d", rpc, version.Version)
+	return graphSchemaVersionToProto(version), nil
+}
+
+// graphSchemaViolationsError returns a codes.InvalidArgument error listing every violation, one
+// per line as "path: message", so the REST APIs can return them all in a 400.
+func graphSchemaViolationsError(violations []graphschema.Violation) error {
+	lines := make([]string, 0, len(violations)+1)
+	lines = append(lines, fmt.Sprintf("the graph schema is invalid (%d violation(s)):", len(violations)))
+	for _, violation := range violations {
+		lines = append(lines, violation.String())
+	}
+	return status.Error(codes.InvalidArgument, strings.Join(lines, "\n"))
+}
+
 // extractFieldsFromAttributes extracts field names from entity attributes based on storage type
 // TODO: Limitation in multi-value attribute reads.
 // FIXME: https://github.com/LDFLK/nexoan/issues/285
@@ -560,6 +670,126 @@ func extractRecordFiltersFromTabularAttributes(anyValue *anypb.Any) ([]postgres.
 	}
 
 	return filters, nil
+}
+
+// ---------------------------------------------------------------------------------------------
+// Graph schema conversions
+//
+// The graph schema RPCs receive and return proto messages, while validation, patching and
+// storage work on the graphschema types. These functions copy between the two. They only
+// translate: nothing is validated here, so that every rule stays in pkg/graphschema (a missing
+// or empty kind becomes a kind reference that Validate or Apply rejects with a precise path).
+//
+// The main difference between the two forms is how a kind in an endpoint is written: proto uses
+// Kind{major, minor}, the graphschema types use a "Major/Minor" string.
+//
+// Lists are always returned non-nil, even when empty, so a schema with no relationships is
+// stored and returned as an empty list rather than null.
+// ---------------------------------------------------------------------------------------------
+
+// graphSchemaFromReplaceRequest converts a ReplaceGraphSchemaRequest into the schema it declares.
+func graphSchemaFromReplaceRequest(req *pb.ReplaceGraphSchemaRequest) graphschema.Schema {
+	return graphschema.Schema{
+		Description:      req.GetDescription(),
+		KindDefs:         kindDefsFromProto(req.GetKindDefs()),
+		RelationshipDefs: relationshipDefsFromProto(req.GetRelationshipDefs()),
+	}
+}
+
+// graphSchemaPatchFromRequest converts a PatchGraphSchemaRequest into a graphschema.Patch. A
+// missing add or remove section is treated as empty.
+func graphSchemaPatchFromRequest(req *pb.PatchGraphSchemaRequest) graphschema.Patch {
+	return graphschema.Patch{
+		Description: req.GetDescription(),
+		Add: graphschema.PatchAdditions{
+			KindDefs:         kindDefsFromProto(req.GetAdd().GetKindDefs()),
+			RelationshipDefs: relationshipDefsFromProto(req.GetAdd().GetRelationshipDefs()),
+		},
+		Remove: graphschema.PatchRemovals{
+			KindDefs:         kindDefsFromProto(req.GetRemove().GetKindDefs()),
+			RelationshipDefs: relationshipDefsFromProto(req.GetRemove().GetRelationshipDefs()),
+			Relationships:    append([]string{}, req.GetRemove().GetRelationships()...),
+		},
+	}
+}
+
+// graphSchemaVersionToProto converts a stored graph schema version into the GraphSchema message
+// that every graph schema RPC returns.
+func graphSchemaVersionToProto(version *mongorepository.GraphSchemaVersion) *pb.GraphSchema {
+	return &pb.GraphSchema{
+		Version:          int32(version.Version),
+		Description:      version.Schema.Description,
+		Source:           version.Source,
+		KindDefs:         kindDefsToProto(version.Schema.KindDefs),
+		RelationshipDefs: relationshipDefsToProto(version.Schema.RelationshipDefs),
+		Change:           version.Change,
+		CreatedAt:        version.CreatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func kindDefsFromProto(kindDefs []*pb.GraphSchemaKindDef) []graphschema.KindDef {
+	result := make([]graphschema.KindDef, 0, len(kindDefs))
+	for _, kindDef := range kindDefs {
+		result = append(result, graphschema.KindDef{
+			Major:  kindDef.GetMajor(),
+			Minors: append([]string{}, kindDef.GetMinors()...),
+		})
+	}
+	return result
+}
+
+func kindDefsToProto(kindDefs []graphschema.KindDef) []*pb.GraphSchemaKindDef {
+	result := make([]*pb.GraphSchemaKindDef, 0, len(kindDefs))
+	for _, kindDef := range kindDefs {
+		result = append(result, &pb.GraphSchemaKindDef{
+			Major:  kindDef.Major,
+			Minors: append([]string{}, kindDef.Minors...),
+		})
+	}
+	return result
+}
+
+func relationshipDefsFromProto(relationshipDefs []*pb.GraphSchemaRelationshipDef) []graphschema.RelationshipDef {
+	result := make([]graphschema.RelationshipDef, 0, len(relationshipDefs))
+	for _, relationshipDef := range relationshipDefs {
+		endpoints := make([]graphschema.Endpoint, 0, len(relationshipDef.GetEndpoints()))
+		for _, endpoint := range relationshipDef.GetEndpoints() {
+			endpoints = append(endpoints, graphschema.Endpoint{
+				From: kindRefFromProto(endpoint.GetFrom()),
+				To:   kindRefFromProto(endpoint.GetTo()),
+			})
+		}
+		result = append(result, graphschema.RelationshipDef{Name: relationshipDef.GetName(), Endpoints: endpoints})
+	}
+	return result
+}
+
+func relationshipDefsToProto(relationshipDefs []graphschema.RelationshipDef) []*pb.GraphSchemaRelationshipDef {
+	result := make([]*pb.GraphSchemaRelationshipDef, 0, len(relationshipDefs))
+	for _, relationshipDef := range relationshipDefs {
+		endpoints := make([]*pb.GraphSchemaEndpoint, 0, len(relationshipDef.Endpoints))
+		for _, endpoint := range relationshipDef.Endpoints {
+			endpoints = append(endpoints, &pb.GraphSchemaEndpoint{
+				From: kindRefToProto(endpoint.From),
+				To:   kindRefToProto(endpoint.To),
+			})
+		}
+		result = append(result, &pb.GraphSchemaRelationshipDef{Name: relationshipDef.Name, Endpoints: endpoints})
+	}
+	return result
+}
+
+// kindRefFromProto joins a Kind into a "Major/Minor" kind reference. A missing Kind becomes "/",
+// which Validate and Apply reject.
+func kindRefFromProto(kind *pb.Kind) string {
+	return graphschema.FormatKindRef(kind.GetMajor(), kind.GetMinor())
+}
+
+// kindRefToProto splits a "Major/Minor" kind reference into a Kind, on the first "/" like
+// graphschema.ParseKindRef. Stored schemas are validated, so every reference has a separator.
+func kindRefToProto(ref string) *pb.Kind {
+	major, minor, _ := strings.Cut(ref, graphschema.KindSeparator)
+	return &pb.Kind{Major: major, Minor: minor}
 }
 
 // Start the gRPC server
