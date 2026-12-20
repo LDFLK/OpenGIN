@@ -67,7 +67,7 @@ func GetPostgresConfig() postgresrepository.Config {
 // Prefer using the long-lived server-injected repository in request paths to avoid creating new pools per operation.
 func GetPostgresRepository(ctx context.Context) (*postgresrepository.PostgresRepository, error) {
 	cfg := GetPostgresConfig()
-	repo, err := postgresrepository.NewPostgresRepository(cfg)
+	repo, err := postgresrepository.NewPostgresRepository(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("[Commons] failed to create Postgres repository: %w", err)
 	}

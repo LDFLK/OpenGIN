@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"time"
 
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
@@ -610,7 +611,9 @@ func main() {
 	defer neo4jRepo.Close(ctx)
 
 	// Create PostgreSQL repository
-	postgresRepo, err := postgres.NewPostgresRepository(*postgresConfig)
+	initCtx, initCancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer initCancel()
+	postgresRepo, err := postgres.NewPostgresRepository(initCtx, *postgresConfig)
 	if err != nil {
 		log.Fatalf("[service.main] Failed to create PostgreSQL repository: %v", err)
 	}

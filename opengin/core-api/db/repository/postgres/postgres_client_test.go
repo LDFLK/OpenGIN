@@ -30,7 +30,7 @@ func TestNewPostgresRepository(t *testing.T) {
 	t.Logf("dbURI: %s", dbURI)
 
 	// Create new repository using connection string
-	repo, err := NewPostgresRepositoryFromDSN(dbURI)
+	repo, err := NewPostgresRepositoryFromDSN(context.Background(), dbURI)
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
@@ -223,18 +223,14 @@ func TestInsertSampleData(t *testing.T) {
 		os.Getenv("POSTGRES_DB"),
 		os.Getenv("POSTGRES_SSL_MODE"))
 
+	ctx := context.Background()
+
 	// Create new repository using connection string
-	repo, err := NewPostgresRepositoryFromDSN(dbURI)
+	repo, err := NewPostgresRepositoryFromDSN(ctx, dbURI)
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
 	defer repo.Close()
-
-	ctx := context.Background()
-
-	// Initialize tables
-	err = repo.InitializeTables(ctx)
-	assert.NoError(t, err, "Failed to initialize tables")
 
 	// Test cases with different types of data
 	tests := []struct {
@@ -335,14 +331,14 @@ func TestQuerySampleData(t *testing.T) {
 		os.Getenv("POSTGRES_DB"),
 		os.Getenv("POSTGRES_SSL_MODE"))
 
+	ctx := context.Background()
+
 	// Create new repository using connection string
-	repo, err := NewPostgresRepositoryFromDSN(dbURI)
+	repo, err := NewPostgresRepositoryFromDSN(ctx, dbURI)
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
 	defer repo.Close()
-
-	ctx := context.Background()
 
 	// Test queries for different tables
 	queries := []struct {
