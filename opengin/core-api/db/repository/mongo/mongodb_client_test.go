@@ -43,7 +43,11 @@ func TestMain(m *testing.M) {
 
 	// Initialize MongoDB repository
 	testCtx = context.Background()
-	testRepo = NewMongoRepository(testCtx, testConfig)
+	var err error
+	testRepo, err = NewMongoRepository(testCtx, testConfig)
+	if err != nil {
+		log.Fatalf("Cannot create MongoDB repository: %v", err)
+	}
 
 	// Clear test collection before tests
 	// testRepo.collection().Drop(testCtx)

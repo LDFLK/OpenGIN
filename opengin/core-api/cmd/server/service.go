@@ -708,7 +708,10 @@ func main() {
 
 	// Create MongoDB repository
 	ctx := context.Background()
-	mongoRepo := mongorepository.NewMongoRepository(ctx, mongoConfig)
+	mongoRepo, err := mongorepository.NewMongoRepository(ctx, mongoConfig)
+	if err != nil {
+		log.Fatalf("[service.main] Failed to create MongoDB repository: %v", err)
+	}
 	defer mongoRepo.Close(ctx)
 
 	// Create Neo4j repository

@@ -65,7 +65,10 @@ func newGraphSchemaTestServer(t *testing.T) (*Server, *mongorepository.MongoRepo
 	}
 	t.Cleanup(func() { _ = client.Disconnect(ctx) })
 
-	repo := mongorepository.NewMongoRepository(ctx, &config.MongoConfig{URI: uri, DBName: dbName})
+	repo, err := mongorepository.NewMongoRepository(ctx, &config.MongoConfig{URI: uri, DBName: dbName})
+	if err != nil {
+		t.Fatalf("failed to create MongoDB repository: %v", err)
+	}
 	t.Cleanup(func() { _ = repo.Close(ctx) })
 
 	if err := client.Database(dbName).Drop(ctx); err != nil {

@@ -51,7 +51,13 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	testMongoRepo = dbcommons.GetMongoRepository(ctx)
+	testMongoRepo, err = dbcommons.GetMongoRepository(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to initialize Mongo repository: %v\n", err)
+		_ = testPostgresRepo.Close()
+		testNeo4jRepo.Close(ctx)
+		os.Exit(1)
+	}
 
 	testProcessor, err = NewEntityAttributeProcessor(ProcessorDependencies{
 		PostgresRepo: testPostgresRepo,
