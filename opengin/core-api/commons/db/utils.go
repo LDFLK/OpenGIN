@@ -45,10 +45,13 @@ func GetNeo4jRepository(ctx context.Context) (*neo4jrepository.Neo4jRepository, 
 
 // GetMongoRepository retrieves a Mongo repository.
 // Prefer using the long-lived server-injected repository in request paths to avoid creating new clients per operation.
-// TODO: Handle errors better
-func GetMongoRepository(ctx context.Context) *mongorepository.MongoRepository {
+func GetMongoRepository(ctx context.Context) (*mongorepository.MongoRepository, error) {
 	cfg := GetMongoConfig()
-	return mongorepository.NewMongoRepository(ctx, cfg)
+	repo, err := mongorepository.NewMongoRepository(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("[Commons] failed to create Mongo repository: %w", err)
+	}
+	return repo, nil
 }
 
 // GetPostgresConfig creates a PostgresConfig from environment variables

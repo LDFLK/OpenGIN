@@ -16,6 +16,11 @@ import (
 // government structure) used by the Parse, Validate and Apply tests.
 const regionsGovernmentFixture = "lk_regions_government.json"
 
+// ptr returns a pointer to v, for optional fields such as Patch.Description.
+func ptr[T any](v T) *T {
+	return &v
+}
+
 // readFixture returns the raw contents of testdata/<name>.
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()

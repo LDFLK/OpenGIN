@@ -5,6 +5,7 @@ package mongorepository
 
 import (
 	"context"
+	"fmt"
 	"lk/datafoundation/core-api/db/config"
 	"log"
 
@@ -56,18 +57,24 @@ func fromDocument(data *entityDocument) *pb.Entity {
 	}
 }
 
-// NewMongoRepository initializes a MongoDB client
-// TODO: Handle errors better
-func NewMongoRepository(ctx context.Context, config *config.MongoConfig) *MongoRepository {
+// NewMongoRepository initializes a MongoDB client. It returns an error, rather than exiting, so
+// the caller decides how to handle it, like the Neo4j and Postgres repositories.
+func NewMongoRepository(ctx context.Context, config *config.MongoConfig) (*MongoRepository, error) {
 	clientOptions := options.Client().ApplyURI(config.URI)
 	client, err := mongo.Connect(ctx, clientOptions)
 	if err != nil {
-		log.Fatal(err)
+		log.Printf("[mongodb_client.NewMongoRepository] failed to connect to MongoDB: %v", err)
+		return nil, fmt.Errorf("failed to connect to MongoDB: %w", err)
 	}
 	return &MongoRepository{
 		client: client,
 		config: config,
-	}
+	}, nil
+}
+
+// Close disconnects the repository's MongoDB client, closing its connections.
+func (repo *MongoRepository) Close(ctx context.Context) error {
+	return repo.client.Disconnect(ctx)
 }
 
 func (repo *MongoRepository) collection() *mongo.Collection {

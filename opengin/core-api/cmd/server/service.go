@@ -5,13 +5,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"os"
+	"strings"
 
 	"lk/datafoundation/core-api/db/config"
 	pb "lk/datafoundation/core-api/lk/datafoundation/core-api"
+	"lk/datafoundation/core-api/pkg/graphschema"
+	"lk/datafoundation/core-api/pkg/graphschema/graphschemapb"
 
 	mongorepository "lk/datafoundation/core-api/db/repository/mongo"
 	neo4jrepository "lk/datafoundation/core-api/db/repository/neo4j"
@@ -19,7 +23,9 @@ import (
 	engine "lk/datafoundation/core-api/engine"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -384,6 +390,108 @@ func (s *Server) ReadEntities(ctx context.Context, req *pb.ReadEntityRequest) (*
 	}, nil
 }
 
+// ReplaceGraphSchema creates the graph schema, or replaces the whole of the latest one, with the
+// schema in the request (PUT). The result is stored as a new version, latest + 1.
+func (s *Server) ReplaceGraphSchema(ctx context.Context, req *pb.ReplaceGraphSchemaRequest) (*pb.GraphSchema, error) {
+	log.Printf("[server.ReplaceGraphSchema] Received request to replace the graph schema")
+
+	schema := graphschemapb.SchemaFromReplaceRequest(req)
+	if violations := graphschema.Validate(&schema); len(violations) > 0 {
+		log.Printf("[server.ReplaceGraphSchema] Rejected: %d violation(s)", len(violations))
+		return nil, graphSchemaViolationsError(violations)
+	}
+
+	latestVersion := 0
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	switch {
+	case err == nil:
+		latestVersion = latest.Version
+	case errors.Is(err, mongorepository.ErrGraphSchemaNotFound):
+		// First schema: it becomes version 1.
+	default:
+		log.Printf("[server.ReplaceGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+
+	return s.insertGraphSchemaVersion(ctx, "ReplaceGraphSchema", &mongorepository.GraphSchemaVersion{
+		Version: latestVersion + 1,
+		Change:  mongorepository.GraphSchemaChangeReplace,
+		Schema:  schema,
+	})
+}
+
+// PatchGraphSchema applies a patch to the latest graph schema (PATCH) and stores the result as a
+// new version, latest + 1. The patch is atomic: if anything in it is wrong, nothing is stored.
+func (s *Server) PatchGraphSchema(ctx context.Context, req *pb.PatchGraphSchemaRequest) (*pb.GraphSchema, error) {
+	log.Printf("[server.PatchGraphSchema] Received request to patch the graph schema")
+
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	if errors.Is(err, mongorepository.ErrGraphSchemaNotFound) {
+		return nil, status.Error(codes.FailedPrecondition,
+			"there is no graph schema to patch; create one with ReplaceGraphSchema (PUT /schema) first")
+	}
+	if err != nil {
+		log.Printf("[server.PatchGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+
+	patch := graphschemapb.PatchFromRequest(req)
+	patched, violations := graphschema.Apply(&latest.Schema, &patch)
+	if len(violations) > 0 {
+		log.Printf("[server.PatchGraphSchema] Rejected: %d violation(s)", len(violations))
+		return nil, graphSchemaViolationsError(violations)
+	}
+
+	return s.insertGraphSchemaVersion(ctx, "PatchGraphSchema", &mongorepository.GraphSchemaVersion{
+		Version: latest.Version + 1,
+		Change:  mongorepository.GraphSchemaChangePatch,
+		Schema:  *patched,
+	})
+}
+
+// ReadGraphSchema returns the latest version of the graph schema.
+func (s *Server) ReadGraphSchema(ctx context.Context, req *pb.ReadGraphSchemaRequest) (*pb.GraphSchema, error) {
+	latest, err := s.mongoRepo.ReadLatestGraphSchema(ctx)
+	if errors.Is(err, mongorepository.ErrGraphSchemaNotFound) {
+		return nil, status.Error(codes.NotFound, "no graph schema has been registered yet")
+	}
+	if err != nil {
+		log.Printf("[server.ReadGraphSchema] Error reading latest graph schema: %v", err)
+		return nil, status.Errorf(codes.Internal, "error reading the latest graph schema: %v", err)
+	}
+	return graphschemapb.VersionToProto(latest), nil
+}
+
+// insertGraphSchemaVersion stores a new graph schema version and returns it as the RPC response.
+// If another write stored the same version first, which is rare, it returns codes.Aborted so the
+// client can retry against the new latest version.
+func (s *Server) insertGraphSchemaVersion(ctx context.Context, rpc string, version *mongorepository.GraphSchemaVersion) (*pb.GraphSchema, error) {
+	err := s.mongoRepo.InsertGraphSchema(ctx, version)
+	if errors.Is(err, mongorepository.ErrGraphSchemaVersionExists) {
+		log.Printf("[server.%s] Version %d was stored by another write first", rpc, version.Version)
+		return nil, status.Error(codes.Aborted,
+			"the graph schema changed while your request was being applied; try again")
+	}
+	if err != nil {
+		log.Printf("[server.%s] Error storing graph schema version %d: %v", rpc, version.Version, err)
+		return nil, status.Errorf(codes.Internal, "error storing the graph schema: %v", err)
+	}
+
+	log.Printf("[server.%s] Stored graph schema version %d", rpc, version.Version)
+	return graphschemapb.VersionToProto(version), nil
+}
+
+// graphSchemaViolationsError returns a codes.InvalidArgument error listing every violation, one
+// per line as "path: message", so the REST APIs can return them all in a 400.
+func graphSchemaViolationsError(violations []graphschema.Violation) error {
+	lines := make([]string, 0, len(violations)+1)
+	lines = append(lines, fmt.Sprintf("the graph schema is invalid (%d violation(s)):", len(violations)))
+	for _, violation := range violations {
+		lines = append(lines, violation.String())
+	}
+	return status.Error(codes.InvalidArgument, strings.Join(lines, "\n"))
+}
+
 // extractFieldsFromAttributes extracts field names from entity attributes based on storage type
 // TODO: Limitation in multi-value attribute reads.
 // FIXME: https://github.com/LDFLK/nexoan/issues/285
@@ -600,7 +708,11 @@ func main() {
 
 	// Create MongoDB repository
 	ctx := context.Background()
-	mongoRepo := mongorepository.NewMongoRepository(ctx, mongoConfig)
+	mongoRepo, err := mongorepository.NewMongoRepository(ctx, mongoConfig)
+	if err != nil {
+		log.Fatalf("[service.main] Failed to create MongoDB repository: %v", err)
+	}
+	defer mongoRepo.Close(ctx)
 
 	// Create Neo4j repository
 	neo4jRepo, err := neo4jrepository.NewNeo4jRepository(ctx, neo4jConfig)
