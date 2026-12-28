@@ -64,9 +64,10 @@ func Apply(base *Schema, patch *Patch) (*Schema, []Violation) {
 	}
 
 	p := &patcher{
-		schema:        cloneSchema(base),
-		emptiedBy:     map[string]removal{},
-		droppedMajors: map[string]droppedMajor{},
+		schema:         cloneSchema(base),
+		emptiedBy:      map[string]removal{},
+		droppedMajors:  map[string]droppedMajor{},
+		restoredMajors: map[string]bool{},
 	}
 
 	p.removePairs(patch.Remove.RelationshipDefs)
@@ -103,6 +104,9 @@ type patcher struct {
 	removedKinds []removedKind
 	// droppedMajors records each Major whose last minor was removed, keyed by Major name.
 	droppedMajors map[string]droppedMajor
+	// restoredMajors records each dropped Major that checkRemovedKinds put back in the result, so
+	// checkDroppedMajors does not mistake it for one an addition declared again.
+	restoredMajors map[string]bool
 }
 
 // removedKind is a concrete minor that a patch removed.
@@ -311,7 +315,7 @@ func (p *patcher) addRelationshipDefs(relationshipDefs []RelationshipDef) {
 // checkRemovedKinds reports removed minors whose exact kind reference ("Organization/Minister")
 // an endpoint still uses, unless the result still declares that kind: the minor was added back,
 // or the Major lists "*". The minor is put back in the result so Validate does not report the
-// endpoint a second time.
+// endpoint a second time; if that recreates a dropped Major, it is recorded in restoredMajors.
 func (p *patcher) checkRemovedKinds() {
 	for _, removed := range p.removedKinds {
 		if p.kindDeclared(removed.major, removed.minor) {
@@ -329,6 +333,7 @@ func (p *patcher) checkRemovedKinds() {
 			p.schema.KindDefs[i].Minors = append(p.schema.KindDefs[i].Minors, removed.minor)
 		} else {
 			p.schema.KindDefs = append(p.schema.KindDefs, KindDef{Major: removed.major, Minors: []string{removed.minor}})
+			p.restoredMajors[removed.major] = true
 		}
 	}
 }
@@ -345,8 +350,9 @@ func (p *patcher) kindDeclared(major string, minor string) bool {
 
 // checkDroppedMajors reports Majors that the patch removed (by removing their last minor) while
 // an endpoint still uses them through "Major/*", unless an addition in the same patch declared
-// the Major again. The Major is put back in the result so Validate does not report the wildcard
-// endpoint a second time.
+// the Major again. A Major that checkRemovedKinds put back still gets this check, since that was
+// not a replacement. The Major is put back in the result (if it is not back already) so Validate
+// does not report the wildcard endpoint a second time.
 func (p *patcher) checkDroppedMajors() {
 	majors := make([]string, 0, len(p.droppedMajors))
 	for major := range p.droppedMajors {
@@ -358,7 +364,8 @@ func (p *patcher) checkDroppedMajors() {
 	})
 
 	for _, major := range majors {
-		if p.findKindDef(major) >= 0 {
+		restored := p.restoredMajors[major]
+		if p.findKindDef(major) >= 0 && !restored {
 			continue
 		}
 		dropped := p.droppedMajors[major]
@@ -370,6 +377,10 @@ func (p *patcher) checkDroppedMajors() {
 			"kind %s is still used by %s, as it is the last minor of %s; "+
 				"add a replacement minor or remove that pair or relationship in the same patch",
 			dropped.ref, user, major)
+		if restored {
+			// Already back in the result; a second KindDef would be a duplicate Major.
+			continue
+		}
 		_, minor, _ := ParseKindRef(dropped.ref)
 		p.schema.KindDefs = append(p.schema.KindDefs, KindDef{Major: major, Minors: []string{minor}})
 	}
